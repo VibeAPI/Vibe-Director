@@ -1,4 +1,5 @@
-// Vibe Director — entirely client-side, including media and review storage.
+import { parseSource, matches } from './source.mjs';
+import { access, feedbackUI } from './review.mjs';
 const pad = (n) => String(n).padStart(2, '0');
 function time(frame, fps) {
   const rate = Math.round(fps),
@@ -45,7 +46,82 @@ export function mount(root, api) {
     choose = button('打开视频', () => file.click(), 'vd-primary');
   const json = button('JSON', () => exportNotes(true)),
     md = button('导出清单 ↓', () => exportNotes(false));
-  header.append(brand, title, name, choose, md, json, file);
+  const attach = node('input');
+  attach.type = 'file';
+  attach.accept = '.json,.py,.js,.jsx,.tsx,.ts';
+  attach.hidden = true;
+  const sourceButton = button('关联源码', () => attach.click()),
+    back = button(
+      '回传意见',
+      () => {
+        if (body.value.trim()) return notify('请先保存草稿');
+        video.pause();
+        return flow.show();
+      },
+      'vd-primary',
+    );
+  const intensity = select('通知强度', [
+    ['静默', 'silent'],
+    ['轻提醒', 'light'],
+    ['强提醒', 'strong'],
+  ]);
+  try {
+    intensity.value = localStorage.getItem('vd:alerts') || 'light';
+  } catch {
+    intensity.value = 'light';
+  }
+  const banner = node('div', 'vd-banner');
+  banner.hidden = true;
+  banner.setAttribute('role', 'status');
+  let timeout;
+  function notify(text) {
+    status.textContent = text;
+    clearTimeout(timeout);
+    banner.hidden = true;
+    if (intensity.value === 'silent') return;
+    banner.replaceChildren(
+      node('span', '', text),
+      button('知道了', () => (banner.hidden = true)),
+    );
+    banner.hidden = false;
+    if (intensity.value === 'strong') {
+      try {
+        const audio = new AudioContext(),
+          osc = audio.createOscillator(),
+          gain = audio.createGain();
+        gain.gain.value = 0.075;
+        osc.connect(gain);
+        gain.connect(audio.destination);
+        osc.start();
+        osc.stop(audio.currentTime + 0.16);
+        osc.onended = () => audio.close();
+      } catch {}
+    } else timeout = setTimeout(() => (banner.hidden = true), 2800);
+  }
+  intensity.onchange = () => {
+    try {
+      localStorage.setItem('vd:alerts', intensity.value);
+    } catch {}
+    notify('通知强度：' + intensity.selectedOptions[0].text);
+  };
+  const locationLabel = node('div', 'vd-source');
+  header.append(brand, title, name, choose, sourceButton, md, json, intensity, back, file, attach);
+  if (api.backend?.invoke) {
+    api.backend
+      .invoke('studioStatus', {})
+      .then((result) => {
+        if (!result?.running) return;
+        const launch = button('本机分镜台', async () => {
+          try {
+            const reply = await api.backend.invoke('openStudio', {});
+            if (reply.running) return;
+          } catch {}
+          notify('请先启动本机分镜服务');
+        });
+        header.insertBefore(launch, choose);
+      })
+      .catch(() => {});
+  }
   const main = node('div', 'vd-main'),
     left = node('section', 'vd-player'),
     stage = node('div', 'vd-stage'),
@@ -99,7 +175,7 @@ export function mount(root, api) {
     'vd-help',
     '空格  播放 / 暂停　　← →  逐帧　　I / O  选片段　　⌘ / Ctrl + Enter  保存',
   );
-  left.append(stage, controls, rail, range, tip);
+  left.append(stage, controls, rail, range, locationLabel, tip);
   const panel = node('aside'),
     panelHead = node('div', 'vd-row'),
     count = node('b'),
@@ -123,8 +199,70 @@ export function mount(root, api) {
   const list = node('div', 'vd-list');
   panel.append(panelHead, form, list);
   main.append(left, panel);
-  host.append(header, main);
+  const flow = feedbackUI({
+    api,
+    host,
+    button,
+    node,
+    select,
+    notify,
+    context: () => {
+      const open = sortedEntries().filter((n) => !n.done);
+      return {
+        key,
+        count: open.length,
+        blocked: !!body.value.trim() || writing || !ready,
+        text: JSON.stringify(
+          {
+            video: name.textContent,
+            fps: Number(fps.value),
+            endInclusive: true,
+            notes: open.map(({ timecode, start, end, body, source }) => ({
+              timecode,
+              start,
+              end,
+              body,
+              source,
+            })),
+          },
+          null,
+          2,
+        ),
+      };
+    },
+  });
+  host.prepend(header, banner);
+  host.append(main);
+  if (!api.backend?.invoke) back.hidden = true;
   root.append(host);
+  let paths = [],
+    seq = 0,
+    writing = false,
+    conflict = false,
+    loadId = 0;
+  function sortedEntries() {
+    return [...notes]
+      .sort((x, y) => x.start - y.start)
+      .map((n) => ({ ...n, timecode: label(n), source: matches(paths, n) }));
+  }
+  attach.onchange = async () => {
+    const f = attach.files[0];
+    attach.value = '';
+    if (!f || !ready) return;
+    const current = loadId;
+    try {
+      if (f.size > 4000000) throw Error('源码文件不能超过 4 MB');
+      const raw = await f.text();
+      if (current !== loadId || writing) return;
+      const timeline = parseSource(raw, f.name, last() + 1);
+      if (paths.length && notes.length && !confirm('更换关联会重新计算所有意见的源码位置，是否继续？'))
+        return;
+      paths = timeline;
+      persist();
+    } catch (e) {
+      notify(e instanceof SyntaxError ? 'JSON 格式不正确' : e.message);
+    }
+  };
   let uri = '',
     key = '',
     notes = [],
@@ -152,7 +290,15 @@ export function mount(root, api) {
       : '先打开本地视频';
     for (const e of [prev, play, next, inBtn, outBtn, scrub, mute, body, save]) e.disabled = !ready;
     clear.disabled = a === null && b === null;
-    fps.disabled = notes.length > 0 || editing !== null;
+    fps.disabled = notes.length > 0 || editing !== null || !!paths.length || !ready;
+    save.disabled = !ready || writing || conflict;
+    sourceButton.disabled = !ready || writing || conflict;
+    choose.disabled = writing || flow.isBusy();
+    back.disabled = writing || conflict || !notes.some((n) => !n.done) || !ready || flow.isBusy();
+    const near = matches(paths, bounds());
+    locationLabel.textContent = paths.length
+      ? near.slice(0, 3).join(' / ') || '当前帧未映射到镜头'
+      : '关联分镜 JSON 或含 @vibe-shot 标记的 Python、JS、TS 源码。';
     md.disabled = json.disabled = !notes.length;
   }
   function seek(n) {
@@ -195,14 +341,21 @@ export function mount(root, api) {
   video.onclick = toggle;
   video.ontimeupdate = sync;
   scrub.oninput = () => seek(Number(scrub.value));
-  function persist() {
-    try {
-      localStorage.setItem(key, JSON.stringify({ fps: Number(fps.value), notes }));
-      status.textContent = '已存本机';
-    } catch {
-      status.textContent = '保存失败，请导出备份';
-    }
+  async function persist() {
+    writing = true;
+    flow.hide();
     render();
+    try {
+      const saved = await access(key, { fps: Number(fps.value), notes, paths, seq });
+      seq = saved.seq;
+      notify('已保存到本机');
+    } catch (e) {
+      conflict = true;
+      notify('本地保存失败或版本已变，请先导出再重开');
+    } finally {
+      writing = false;
+      render();
+    }
   }
   function render() {
     sync();
@@ -231,6 +384,7 @@ export function mount(root, api) {
       const footer = node('div', 'vd-row');
       footer.append(
         button(note.done ? '重新打开' : '✓ 标为解决', () => {
+          if (writing || conflict) return;
           note.done = !note.done;
           persist();
         }),
@@ -247,13 +401,16 @@ export function mount(root, api) {
           sync();
         }),
       );
-      card.append(row, node('p', '', note.body), footer);
+      card.append(row, node('p', '', note.body));
+      if (paths.length) card.append(node('div', 'vd-source', matches(paths, note).join(' / ')));
+      card.append(footer);
       list.append(card);
     }
     if (!list.children.length)
       list.append(node('p', 'vd-sub', notes.length ? '暂无匹配意见' : '暂停画面，记下第一条意见。'));
   }
   function submit() {
+    if (!ready || writing || conflict) return;
     const text = body.value.trim();
     if (!ready || !text) {
       body.focus();
@@ -271,7 +428,7 @@ export function mount(root, api) {
     persist();
   }
   function open(f) {
-    if (!f) return;
+    if (!f || writing || flow.isBusy()) return;
     if (body.value.trim()) {
       status.textContent = '请保存或清空草稿后换片';
       file.value = '';
@@ -285,26 +442,45 @@ export function mount(root, api) {
     save.textContent = '保存意见';
     status.textContent = '';
     key = 'vibe-director:1:' + JSON.stringify([f.name, f.size, f.lastModified]);
+    flow.hide();
+    paths = [];
+    seq = 0;
+    conflict = false;
+    const current = ++loadId;
+    intro.hidden = false;
+    video.hidden = true;
+    fps.value = '30';
     name.textContent = f.name;
     name.title = f.name;
     if (uri) URL.revokeObjectURL(uri);
     uri = URL.createObjectURL(f);
     file.value = '';
-    video.onloadedmetadata = () => {
-      ready = Number.isFinite(video.duration) && video.duration > 0;
-      if (!ready) {
+    video.onloadedmetadata = async () => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0) {
         status.textContent = '无法读取时长';
         return;
       }
       try {
-        const data = JSON.parse(localStorage.getItem(key));
-        if (data && Array.isArray(data.notes) && [24, 25, 30, 50, 60].includes(data.fps)) {
+        let data = await access(key);
+        if (current !== loadId) return;
+        if (!data) {
+          const old = JSON.parse(localStorage.getItem(key));
+          if (old && Array.isArray(old.notes) && [24, 25, 30, 50, 60].includes(old.fps))
+            data = await access(key, { seq: 0, notes: old.notes, fps: old.fps, paths: [] });
+        }
+        if (current !== loadId) return;
+        if (data) {
+          seq = data.seq;
           notes = data.notes;
+          paths = data.paths;
           fps.value = data.fps;
         }
       } catch {
-        status.textContent = '本机记录不可用';
+        if (current !== loadId) return;
+        conflict = true;
+        notify('数据库不可用，请检查客户端存储权限');
       }
+      ready = true;
       filter.value = 'all';
       scrub.max = last();
       intro.hidden = true;
@@ -322,9 +498,7 @@ export function mount(root, api) {
     render();
   }
   function exportNotes(asJSON) {
-    const entries = [...notes]
-      .sort((x, y) => x.start - y.start)
-      .map((n) => ({ ...n, timecode: label(n) }));
+    const entries = sortedEntries();
     const text = asJSON
       ? JSON.stringify(
           { file: name.textContent, fps: Number(fps.value), endInclusive: true, notes: entries },
@@ -333,7 +507,10 @@ export function mount(root, api) {
         )
       : `# ${name.textContent} · ${fps.value} fps\n\n` +
         entries
-          .map((n) => `- [${n.done ? 'x' : ' '}] ${n.timecode}  ${n.body.replace(/\n/g, '\n  ')}`)
+          .map(
+            (n) =>
+              `- [${n.done ? 'x' : ' '}] ${n.timecode}  ${n.source.join(' / ')}  ${n.body.replace(/\n/g, '\n  ')}`,
+          )
           .join('\n');
     download(
       name.textContent + (asJSON ? '.json' : '.md'),
@@ -381,6 +558,8 @@ export function mount(root, api) {
   });
   render();
   return () => {
+    clearTimeout(timeout);
+    loadId++;
     cancelAnimationFrame(raf);
     video.pause();
     video.removeAttribute('src');

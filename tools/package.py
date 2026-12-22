@@ -15,8 +15,8 @@ if m['id'] != 'vibe-director' or not m.get('author') or m['manifestVersion'] != 
 for field in ('name', 'description', 'details'):
     if not all(m[field][language].strip() for language in ('en','zh-CN')):
         raise SystemExit('Missing translation: ' + field)
-files = ['manifest.json',m['page']['entry'],m['page']['style'],m['icon'],*m['screenshots']]
-if set(files) != {'manifest.json','page.mjs','page.css','assets/icon.png','assets/preview.jpg'}:
+files = ['manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs',m['page']['entry'],m['page']['style'],m['icon'],*m['screenshots']]
+if set(files) != {'manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs','page.mjs','page.css','assets/icon.png','assets/preview.jpg'}:
     raise SystemExit('Review the release file allowlist')
 out = root / 'dist'
 out.mkdir(exist_ok=True)
@@ -37,7 +37,7 @@ with ZipFile(archive, 'w') as z:
         item.external_attr=0o100644 << 16
         z.writestr(item,data,compress_type=ZIP_DEFLATED,compresslevel=9)
 with ZipFile(archive) as z:
-    if z.testzip() or any(z.read(name)!=(out/Path(name).name).read_bytes() for name in files[3:]):
+    if z.testzip() or any(z.read(name)!=(out/Path(name).name).read_bytes() for name in files if name.startswith('assets/')):
         raise SystemExit('Package verification failed')
 checksums = ''.join(f'{sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in (archive,out/'icon.png',out/'preview.jpg'))
 (out/'SHA256SUMS.txt').write_text(checksums)

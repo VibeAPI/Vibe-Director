@@ -1,20 +1,36 @@
 {
   "manifestVersion": 2,
   "id": "vibe-director",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": "VibeAPI",
   "repository": "https://github.com/VibeAPI/Vibe-Director",
-  "name": { "zh-CN": "Vibe审片导演台", "en": "Vibe Director" },
+  "name": {
+    "zh-CN": "Vibe审片导演台",
+    "en": "Vibe Director"
+  },
   "description": {
-    "zh-CN": "在 CodexHost 里打开本地视频，给单帧或片段写批注。点击意见回看原画面，按处理状态筛选，导出带时间码的修改清单。",
-    "en": "Review a local video in CodexHost. Mark a frame or range, jump back to each note, track fixes and export a timecoded edit list."
+    "zh-CN": "为 Vibe Coding 视频生成而设计。解析源码中的镜头标记，按帧或片段批注，回传带时间码的修改清单。",
+    "en": "Review videos made with Vibe Coding. Parse shot markers, annotate frames or ranges, and send timecoded feedback to your agent."
   },
   "details": {
-    "zh-CN": "选择视频后，用 I / O 标记片段，或暂停在当前帧直接记录意见。批注在当前浏览器或客户端本地保存，可导出 Markdown 和 JSON。视频文件不会上传。支持手动选择帧率，适合恒定帧率素材。",
-    "en": "Choose a video, set an in/out range with I and O, or pause to annotate a single frame. Notes stay in this client and export to Markdown or JSON. Video files are never uploaded. Select the frame rate for constant-frame-rate footage."
+    "zh-CN": "在本地打开视频，关联带 @vibe-shot 标记的 Python、JavaScript、TypeScript 源码或分镜 JSON。用 I / O 标记片段，点击意见回看，按处理状态筛选。可导出 Markdown / JSON，也可预览并确认回传到指定 CodexHost 会话。视频不上传，源码仅在本地解析。支持恒定帧率素材、批注本地保存及三级提醒。",
+    "en": "Open a local video and link a storyboard JSON file or Python, JavaScript or TypeScript source with @vibe-shot markers. Mark ranges with I/O, jump to notes, and track fixes. Export Markdown or JSON, or preview and send feedback to a selected CodexHost thread. Video and source files stay on-device. Includes manual CFR selection, local note storage and three alert levels."
   },
-  "categories": ["workflow", "tools"],
+  "categories": [
+    "workflow",
+    "tools"
+  ],
   "icon": "assets/icon.png",
-  "screenshots": ["assets/preview.jpg"],
-  "page": { "apiVersion": 1, "entry": "page.mjs", "style": "page.css" }
+  "screenshots": [
+    "assets/preview.jpg"
+  ],
+  "page": {
+    "apiVersion": 1,
+    "entry": "page.mjs",
+    "style": "page.css"
+  },
+  "backend": {
+    "apiVersion": 1,
+    "entry": "backend.mjs"
+  }
 }

@@ -11,9 +11,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Validate and package
         run: |
           node --check page.mjs
+          node --test tools/review.test.mjs
           python3 tools/package.py
       - name: Publish plugin ZIP, artwork and checksums
         env:

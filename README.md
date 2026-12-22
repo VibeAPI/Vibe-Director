@@ -2,7 +2,9 @@
 
 # Vibe审片导演台 · Vibe Director
 
-在 CodexHost 里打开本地视频，标记「哪一帧、哪一段、怎么改」，再把带时间码的清单交给剪辑师。
+为 Vibe Coding 视频生成设计的本地审片工具。把画面批注关联到源文件和镜头，再将带时间码的修改清单交给剪辑师或 AI Agent。
+
+[源码可用 · MITNC-1.0](LICENSE)
 
 [下载正式版](https://github.com/VibeAPI/Vibe-Director/releases/latest) · [截图](assets/preview.jpg) · [可选分镜工具](companion/README.md)
 
@@ -10,9 +12,13 @@
 
 ## 开始审片
 
+**独立使用**：下载仓库源码，在项目根目录运行 `python3 -m http.server 8090 --bind 127.0.0.1`，用浏览器访问 `http://127.0.0.1:8090`。支持本地审片、源码标记、通知及导出。直接回传需使用下面的插件模式。
+
+**CodexHost 插件**：
+
 1. 在 Releases 的 Assets 中下载 `vibe-director-vX.Y.Z.zip`。不要选 GitHub 自动生成的 Source code。
 2. 在 CodexHost 插件中心选择「导入插件」，选择 ZIP 并启用。打开「Vibe审片导演台」。
-3. 选择浏览器支持的本地视频，先选择正确帧率（默认 30 fps）。暂停后写一条意见，或先设起止点标记整个片段。保存首条意见后帧率锁定。
+3. 选择浏览器支持的本地视频，先选择正确帧率（默认 30 fps）。暂停后写一条意见，或先设起止点标记整个片段。保存首条意见或关联源码后帧率锁定。
 4. 点击意见的时间码回看，在「待处理」和「已解决」间筛选。导出 Markdown 给剪辑师，或导出 JSON 供其他工具处理。
 
 | 操作 | 快捷键 |
@@ -24,18 +30,40 @@
 
 点击播放器区域后使用快捷键。支持 24、25、30、50、60 fps 的恒定帧率时间码；依赖客户端的视频解码与定位能力，非线编级精确寻帧。JSON 的 `start` 和 `end` 从 0 开始、包含尾帧。
 
+## 源码关联
+
+在「打开视频」后点击「关联源码」，选一个分镜 JSON 或含镜头注释的 `.py`、`.js`、`.jsx`、`.ts`、`.tsx` 文件（上限 4 MB）。示例：
+
+```ts
+// @vibe-shot 0-89  开场远景
+// @vibe-shot 90-149 上字幕
+```
+
+Python 用 `# @vibe-shot 0-89 开场远景`。也可以用 `{"shots":[{"start":0,"end":89,"title":"开场远景"}]}`。起止均含，帧从零开始。批注跨镜时保留所有相交位置。导入只读这些标记和结构化数据，不执行脚本、反编译 MP4 或推断未标记的动画。请使用与当前成片同版的源文件。
+
+## 回传评审意见
+
+在插件中保存意见 →「回传意见」→ 选目标会话 → 核对正文 →「确认发送」。只发送当前视频**所有待处理**的已保存意见，包含文件名、时间码、帧区间及已关联的镜头标题与来源位置，不受列表筛选影响。原视频和源码文件不传输。预览时正文送至所连 CodexHost 后端；确认后 `thread send` 在所选会话启动新一轮，内容可能进入模型上下文。默认请 Agent 先回复修改计划。
+
+- 插件列出最近 100 个本地会话，按标题、工作区名和编号末尾区分。发送预览两分钟内有效。不会中断正在执行的任务，也不会自动排队。
+- 宿主已接收只表示投递被接受，不表示已修改或已解决。明确拒收可重新预览再发。超时、结果不明或同一回执已送达时不重复发送，请先核对原会话。修改后重新打开新版影片检查，再手动标记已解决。
+- 通知强度按客户端保存：静默仅更新状态，轻提醒短暂显示横幅，强提醒保留横幅直至确认或下一次提示，并尝试播放提示音（取决于客户端音频权限）。仅在审片页面内生效。
+
 ## 数据在哪里
 
-发行 ZIP 为纯前端独立页，无需 npm、API Key、Python 服务或模型。视频用浏览器对象 URL 播放，不上传也不写回。批注以文件名、字节数和修改时间组合识别，在当前客户端的 localStorage 中保存；文件改名、重新编码、更换浏览器或清理站点数据可能导致无法找回。多人审片或归档请导出清单。切换前记得保存草稿。
-
-## 与本地工作室版的区别
-
-0.4 的公开插件不需要私人项目，直接进入通用视频审片页。它沿用 `vibe-director` ID，导入会替换早期 0.3 的本机启动入口。需要原有结构树、分镜重绘、SQLite 修订和只读 MCP 的用户继续使用独立启动器；这些属于 [companion](companion/README.md)，不打入市场 ZIP。原项目文件不在本仓库。
+- 视频仅使用客户端的对象 URL 播放。批注和镜头索引使用当前客户端的 IndexedDB，首次重新打开同一视频时读取 0.4 的 localStorage 记录。按文件名、大小、修改时间区分素材。清理浏览器数据或更换客户端时请先导出清单。
+- 扩展后端在 `ctx.dataDir/receipts.sqlite3` 保存目标会话 ID、摘要、时间及状态，不保存回传正文。会话本身会保留发送的消息。
+- 需要支持 `node:sqlite` 的宿主 Node 运行时和可访问的 CodexHost CLI。后端使用 `child_process.execFile` 固定调用 `thread list` 和 `thread send`，消息通过 stdin 传入。兼容 macOS 上已经启动的旧版本机分镜台：只检查本机服务状态，点击入口后通过 `/usr/bin/open` 打开本机页面。市场收录需要人工审核此能力。
+- [可选分镜工具](companion/README.md) 的结构树、重绘、SQLite 修订和只读 MCP 独立于通用审片页，项目专用资产不在仓库内。
 
 ## 构建与发布
 
-在仓库根目录运行 `python3 tools/package.py`（Python 3.9+）。输出为 `dist/` 下的唯一插件 ZIP、图标、截图及 SHA-256。插件显示名称、作者、分类和双语描述见 [manifest.json](manifest.json)。更新时递增版本号，并推送同名 `vX.Y.Z` 标签触发发布工作流。市场首发见 [官方扩展索引指南](https://github.com/BytePioneer-AI/codexhost-extensions-registry#投稿上架)。
+运行 `node --test tools/review.test.mjs`（Node 24）和 `python3 tools/package.py`（Python 3.9+）。`dist/` 下生成插件 ZIP、图标、截图及 SHA-256。更新时递增 [manifest.json](manifest.json) 版本号，并推送对应 `vX.Y.Z` 标签。市场投稿见 [官方扩展索引指南](https://github.com/BytePioneer-AI/codexhost-extensions-registry#投稿上架)。
 
 ## English
 
-Review local video in a CodexHost page. Set the frame rate, use I/O to mark a range and attach notes, jump back to the edit, resolve items and export Markdown or JSON. Download the plugin ZIP from Releases and import it in CodexHost. Video stays on the device; notes are local to the current client. The optional storyboard companion is distributed as source only.
+Vibe Director is a source-available local review tool for Vibe Coding video generation. Link a storyboard JSON file or annotated Python, JS or TS source to a local video. Use I/O for ranges, click timecodes to revisit notes and export Markdown or JSON. In the CodexHost plugin, preview outstanding notes and confirm delivery to a selected thread. The video and source files stay on the client. Sending shares the listed metadata and feedback with the host and the selected agent. Browser notifications are in-page only.
+
+## License
+
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) · `LicenseRef-MITNC-1.0`. Source available under the [MITNC](https://github.com/the-shop/mitnc) terms, including the exclusions in Section 2. This is not the standard MIT license or a non-commercial-only license.

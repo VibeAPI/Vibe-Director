@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 2,
+  "id": "vibe-director",
+  "version": "0.4.0",
+  "author": "VibeAPI",
+  "repository": "https://github.com/VibeAPI/Vibe-Director",
+  "name": { "zh-CN": "Vibe审片导演台", "en": "Vibe Director" },
+  "description": {
+    "zh-CN": "在 CodexHost 里打开本地视频，给单帧或片段写批注。点击意见回看原画面，按处理状态筛选，导出带时间码的修改清单。",
+    "en": "Review a local video in CodexHost. Mark a frame or range, jump back to each note, track fixes and export a timecoded edit list."
+  },
+  "details": {
+    "zh-CN": "选择视频后，用 I / O 标记片段，或暂停在当前帧直接记录意见。批注在当前浏览器或客户端本地保存，可导出 Markdown 和 JSON。视频文件不会上传。支持手动选择帧率，适合恒定帧率素材。",
+    "en": "Choose a video, set an in/out range with I and O, or pause to annotate a single frame. Notes stay in this client and export to Markdown or JSON. Video files are never uploaded. Select the frame rate for constant-frame-rate footage."
+  },
+  "categories": ["workflow", "tools"],
+  "icon": "assets/icon.png",
+  "screenshots": ["assets/preview.jpg"],
+  "page": { "apiVersion": 1, "entry": "page.mjs", "style": "page.css" }
+}

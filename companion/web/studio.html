@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Vibe审片导演台</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script defer src="/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+          <rect width="32" height="32" rx="8" fill="#efc283" />
+          <g fill="none" stroke="#251b10" stroke-width="2" stroke-linejoin="round">
+            <path d="M6 13h20v12H6zM6 13 5 9l19-5 1 4zM11 7l4 3m3-5 4 3"/>
+            <path fill="#251b10" stroke="none" d="M14 15.5 20 19l-6 3.5z"/>
+          </g>
+        </svg>Vibe审片导演台
+      </div>
+      <i></i><span id="state">仅本机</span
+      ><select id="version" aria-label="版本历史"></select
+      ><button id="share">复制版本号</button><button id="save" class="gold" disabled>保存新版</button>
+    </header>
+    <div id="notice" role="status" hidden></div>
+    <div id="loading">正在载入故事板 …</div>
+    <main hidden>
+      <aside>
+        <div class="bar">
+          <b>分镜剧本</b><span class="count" id="shotCount"></span><i></i><button id="changed">只看改动</button>
+        </div>
+        <div class="filters">
+          <input id="find" placeholder="搜索镜名、台词或角色…" /><select id="chapters" aria-label="章节">
+            <option value="0">全部章节</option>
+          </select>
+        </div>
+        <div class="scroll" id="list"></div>
+      </aside>
+      <section class="desk">
+        <div class="bar">
+          <strong id="projectTitle">故事板</strong><span class="tag" id="versionLabel"></span><span class="sub" id="chapter"></span
+          ><i></i><button id="compare" aria-pressed="false">◫　原稿对比</button
+          ><button id="clip">导出单镜 ↓</button>
+        </div>
+        <div class="scroll center">
+          <div id="viewport">
+            <div class="frame" id="before" hidden><img id="original" alt="原稿" /><span>原稿</span></div>
+            <div class="frame">
+              <img id="frame" alt="本镜预览" /><svg
+                id="hits"
+                viewBox="0 0 1280 720"
+                aria-label="可选择的画面对象"
+              ></svg
+              ><span id="draftTag" hidden>当前</span>
+            </div>
+          </div>
+          <video id="clock" hidden preload="auto" playsinline></video>
+          <div class="player">
+            <button id="prev" title="上一镜">❮</button><button id="play" title="播放 / 暂停">▶</button
+            ><button id="next" title="下一镜">❯</button><span id="time">00:00</span
+            ><input
+              aria-label="故事板播放进度"
+              id="scrub"
+              type="range"
+              min="0"
+              max="8999"
+              step="1"
+              value="0"
+            /><span id="totalTime"></span><button id="soundToggle" title="切换原声">原声</button>
+          </div>
+          <div class="bar scriptHead">
+            <b id="num"></b><span id="len"></span
+            ><span class="sub" id="status">点画面中的文字或素材，定位右侧节点</span><i></i
+            ><button id="undo" title="撤销 ⌘Z">↶ 撤销</button
+            ><button id="redo" title="重做 ⇧⌘Z">↷ 重做</button>
+          </div>
+          <div class="sheet">
+            <div class="fields">
+              <label>镜头名<input id="title" maxlength="48" /></label
+              ><label>时地<input id="date" maxlength="36" /></label
+              ><label>发言人<input id="who" maxlength="16" /></label>
+            </div>
+            <label>对白 / 旁白<textarea id="words" rows="2" maxlength="90"></textarea></label
+            ><label>景别与动作<textarea id="action" rows="2" maxlength="400"></textarea></label
+            ><label>声音设计<input id="sound" maxlength="240" /></label>
+            <div class="sub">动作和声音是制作说明，不会自动生成新画面或配音。</div>
+          </div>
+        </div>
+      </section>
+      <aside class="right">
+        <div class="bar">
+          <b>对象树</b><span id="nodeCount" class="count"></span><i></i
+          ><button id="export">导出变更 ↓</button>
+        </div>
+        <div id="tree" class="scroll"></div>
+        <div id="inspector" class="scroll">
+          <div class="row">
+            <b id="propName">选择对象</b><i></i><button id="reset">还原</button
+            ><button class="red" id="remove">删除</button>
+          </div>
+          <textarea id="property" rows="2" aria-label="选中对象的内容"></textarea>
+          <div id="detail" class="sub"></div>
+          <div class="row sourceRow">
+            <button id="codeMode" aria-pressed="false">绘制调用</button
+            ><button id="jsonMode" aria-pressed="true">节点数据</button>
+          </div>
+          <div class="sourceTitle" id="codeLabel"></div>
+          <pre><code id="source"></code></pre>
+          <div class="sub" id="origin"></div>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,280 @@
+.vd {
+  --bg: #121318;
+  --panel: #1d1e24;
+  --line: #343540;
+  --gold: #f8c37b;
+  --dim: #aaaebc;
+  background: var(--bg);
+  color: #eeeef4;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+  border-radius: 14px;
+  overflow: hidden;
+  container-type: inline-size;
+  outline: none;
+  min-width: 0;
+}
+.vd * {
+  box-sizing: border-box;
+}
+.vd [hidden] {
+  display: none !important;
+}
+.vd :is(button, textarea, select) {
+  font: inherit;
+  font-size: 13px;
+  border-radius: 7px;
+  color: inherit;
+  background: #282931;
+  border: 1px solid #393b45;
+  padding: 7px 11px;
+  min-width: 0;
+}
+.vd :is(button, select) {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vd button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+.vd button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.vd :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.vd .vd-primary,
+.vd .vd-play {
+  background: var(--gold);
+  color: #211804;
+  font-weight: 600;
+  border-color: transparent;
+}
+.vd header,
+.vd-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.vd header {
+  padding: 16px 20px;
+  background: #191a20;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.vd header img {
+  width: 34px;
+  height: 34px;
+}
+.vd strong {
+  font-size: 17px;
+  letter-spacing: 0.2px;
+}
+.vd-name {
+  color: var(--dim);
+  flex: 1;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  padding-left: 14px;
+  min-width: 50px;
+  font-size: 13px;
+}
+.vd-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(304px, 28%, 430px);
+}
+.vd-player {
+  padding: 18px 20px 20px;
+  min-width: 0;
+}
+.vd-stage {
+  display: grid;
+  place-items: center;
+  background: #08090e;
+  aspect-ratio: 16/9;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.vd-stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-width: 0;
+  min-height: 0;
+  cursor: pointer;
+}
+.vd-empty {
+  text-align: center;
+  padding: 18px;
+}
+.vd-empty p,
+.vd-sub,
+.vd-help {
+  color: var(--dim);
+  font-size: 12px;
+}
+.vd-emblem {
+  font-size: 40px;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+.vd-row {
+  flex-wrap: wrap;
+}
+.vd-player > .vd-row {
+  padding: 14px 0 5px;
+}
+.vd-time,
+.vd-anchor,
+.vd .vd-link {
+  color: var(--gold);
+  font:
+    13px/1.5 Menlo,
+    monospace;
+}
+.vd-time {
+  margin-right: auto;
+}
+.vd .vd-play {
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.vd-rail {
+  position: relative;
+  margin: 20px 2px 0;
+  display: flex;
+}
+.vd-rail input {
+  width: 100%;
+  cursor: pointer;
+  accent-color: var(--gold);
+  margin: 0;
+}
+.vd .vd-dot {
+  height: 9px;
+  width: 9px;
+  position: absolute;
+  top: -9px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--gold);
+  border: none;
+  border-radius: 2px;
+  padding: 0;
+}
+.vd .vd-dot.done {
+  background: #87c4ad;
+}
+.vd-sub {
+  margin-left: auto;
+}
+.vd-help {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.vd aside {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.vd aside > .vd-row,
+.vd-form,
+.vd article {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.vd aside .vd-row {
+  justify-content: space-between;
+}
+.vd aside b {
+  font-size: 15px;
+}
+.vd aside .vd-sub {
+  margin-left: 0;
+}
+.vd textarea {
+  width: 100%;
+  margin: 10px 0;
+  resize: vertical;
+  background: #14151b;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.vd-list {
+  overflow: auto;
+  max-height: 52vh;
+  min-height: 160px;
+}
+.vd-list > p {
+  padding: 0 18px;
+}
+.vd .vd-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 12px;
+}
+.vd article small {
+  font-size: 11px;
+  color: #edbb79;
+}
+.vd article.done small {
+  color: #87c4ad;
+}
+.vd article p {
+  margin: 9px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.vd article.done p {
+  color: var(--dim);
+}
+.vd article .vd-row:last-child button {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+@container (max-width:860px) {
+  .vd-main {
+    grid-template-columns: 1fr;
+  }
+  .vd aside {
+    border-left: none;
+  }
+  .vd-player {
+    padding: 12px;
+  }
+  .vd-name {
+    display: none;
+  }
+  .vd header {
+    padding: 12px;
+  }
+  .vd header strong {
+    margin-right: auto;
+  }
+  .vd-row {
+    gap: 6px;
+  }
+  .vd-time {
+    font-size: 12px;
+  }
+  .vd :is(button, select) {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+}

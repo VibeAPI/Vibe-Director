@@ -1,0 +1,24 @@
+name: Publish CodexHost extension
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and package
+        run: |
+          node --check page.mjs
+          python3 tools/package.py
+      - name: Publish plugin ZIP, artwork and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "Vibe审片导演台 $GITHUB_REF_NAME" --notes-file RELEASE.md \
+            dist/vibe-director-*.zip dist/icon.png dist/preview.jpg dist/SHA256SUMS.txt

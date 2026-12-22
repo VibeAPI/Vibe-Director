@@ -6,9 +6,33 @@
 
 [源码可用 · MITNC-1.0](LICENSE)
 
-[下载正式版](https://github.com/VibeAPI/Vibe-Director/releases/latest) · [截图](assets/preview.jpg) · [可选分镜工具](companion/README.md)
+[下载正式版](https://github.com/VibeAPI/Vibe-Director/releases/latest) · [审片示例](#审片示例) · [开始使用](#开始审片) · [可选分镜工具](companion/README.md)
 
-![本地视频审片：片段标记、意见列表与解决状态](assets/preview.jpg)
+## 审片示例
+
+用 12 秒的《日落航线》走一遍审片流程：确定旁白从哪里开始，再检查结尾是否切得太快。以下是 v0.5.0 的实际界面截图，使用示例视频和演示会话，回传演示停在发送前。
+
+### 1. 给一段画面写意见
+
+打开 `日落航线.mp4`，选 **30 fps**，点击「关联源码」并选择 [`scene.ts`](#源码关联)。先在 `00:00:01:12` 暂停，记下片名淡入的意见并保存。再点击播放器，在 `00:00:03:08` 按 **I**，到 `00:00:05:22` 按 **O**。确认时间轴下方显示 `scene.ts:1 · 船帆入画`，在右侧写下意见并点击「保存意见」。
+
+> 保留这一段水面的反光，旁白从这里开始。
+
+![在船帆入画镜头标记第 98 至 172 帧，右侧填写旁白起点意见](docs/screenshots/range.jpg)
+
+### 2. 从待处理意见跳回原画面
+
+在 `00:00:08:16` 暂停，直接保存一条单帧意见：「画面多停半秒，等海浪声落下再切黑。」
+
+将开场的片名意见标为已解决，筛选「待处理」，3 条意见中只显示剩下的 2 条。点击收尾意见的时间码，播放器跳回第 256 帧，时间轴下方显示 `scene.ts:2 · 收尾`。
+
+![筛选后显示两条待处理意见，点击收尾时间码回到对应帧和源码第 2 行](docs/screenshots/revisit.jpg)
+
+### 3. 核对回传给 Agent 的内容
+
+在 CodexHost 插件中点击「回传意见」，选择目标会话。向下滚动预览，可以看到旁白意见对应的第 98–172 帧、原文和 `scene.ts:1`。已解决的片名意见不会发送。核对后点击「确认发送」，无需复制粘贴。独立浏览器版可用「导出清单」或「JSON」交付意见。
+
+![回传预览显示两条待处理意见，展开的正文包含旁白时间码、帧范围和镜头来源](docs/screenshots/feedback.png)
 
 ## 开始审片
 
@@ -32,14 +56,14 @@
 
 ## 源码关联
 
-在「打开视频」后点击「关联源码」，选一个分镜 JSON 或含镜头注释的 `.py`、`.js`、`.jsx`、`.ts`、`.tsx` 文件（上限 4 MB）。示例：
+点击「关联源码」，选择分镜 JSON 或含镜头注释的 `.py`、`.js`、`.jsx`、`.ts`、`.tsx` 文件（上限 4 MB）。要复现上图的镜头定位，把下面两行保存为 `scene.ts`，配合一段 12 秒、30 fps 的视频使用：
 
 ```ts
-// @vibe-shot 0-89  开场远景
-// @vibe-shot 90-149 上字幕
+// @vibe-shot 0-180 船帆入画
+// @vibe-shot 181-359 收尾
 ```
 
-Python 用 `# @vibe-shot 0-89 开场远景`。也可以用 `{"shots":[{"start":0,"end":89,"title":"开场远景"}]}`。起止均含，帧从零开始。批注跨镜时保留所有相交位置。导入只读这些标记和结构化数据，不执行脚本、反编译 MP4 或推断未标记的动画。请使用与当前成片同版的源文件。
+Python 用 `# @vibe-shot 0-180 船帆入画`。也可以用 `{"shots":[{"start":0,"end":180,"title":"船帆入画"}]}`。起止均含，帧从零开始。批注跨镜时保留所有相交位置。导入只读这些标记和结构化数据，不执行脚本、反编译 MP4 或推断未标记的动画。请使用与当前成片同版的源文件。
 
 ## 回传评审意见
 
@@ -61,6 +85,8 @@ Python 用 `# @vibe-shot 0-89 开场远景`。也可以用 `{"shots":[{"start":0
 运行 `node --test tools/review.test.mjs`（Node 24）和 `python3 tools/package.py`（Python 3.9+）。`dist/` 下生成插件 ZIP、图标、截图及 SHA-256。更新时递增 [manifest.json](manifest.json) 版本号，并推送对应 `vX.Y.Z` 标签。市场投稿见 [官方扩展索引指南](https://github.com/BytePioneer-AI/codexhost-extensions-registry#投稿上架)。
 
 ## English
+
+[See the review workflow in screenshots](#审片示例): mark a voice-over cue, revisit a note on the closing shot, and preview the two outstanding comments before sending.
 
 Vibe Director is a source-available local review tool for Vibe Coding video generation. Link a storyboard JSON file or annotated Python, JS or TS source to a local video. Use I/O for ranges, click timecodes to revisit notes and export Markdown or JSON. In the CodexHost plugin, preview outstanding notes and confirm delivery to a selected thread. The video and source files stay on the client. Sending shares the listed metadata and feedback with the host and the selected agent. Browser notifications are in-page only.
 

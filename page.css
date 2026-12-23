@@ -554,3 +554,25 @@
 .vd .vd-still:has(img) .vd-script strong {
   display: none;
 }
+
+.vd .vd-setup {
+  padding: 16px 20px;
+  background: #212127;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.vd .vd-setup[hidden] {
+  display: none;
+}
+.vd .vd-setup b {
+  color: var(--gold);
+}
+.vd .vd-setup div {
+  color: var(--dim);
+  font-size: 13px;
+  flex: 1;
+  min-width: 210px;
+}

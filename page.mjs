@@ -153,6 +153,46 @@ export function mount(root, api) {
     attach,
   );
   if (api.backend?.invoke) {
+    const guide = node('section', 'vd-setup');
+    guide.hidden = true;
+    const help = node('div'),
+      state = node('b'),
+      setupBtn = button('AI 工作流', () => {
+        guide.hidden = !guide.hidden;
+      });
+    const configure = button('安装并启用', () => configureAI('install'), 'vd-primary');
+    const remove = button('移除配置', () => configureAI('remove'));
+    async function configureAI(action) {
+      configure.disabled = remove.disabled = true;
+      try {
+        const result = await api.backend.invoke('workflowSetup', { action });
+        state.textContent = result.ready ? 'AI 工作流已配置' : '启用视频制作与审片';
+        help.textContent = result.ready
+          ? '新开 Codex 会话即可使用。移除配置会撤销 Vibe 管理的 Skill 和 MCP，保留审片意见。'
+          : '确认后在当前用户目录安装视频制作 Skill，注册 vibe_director 的 6 项本地工具。需要 Node.js 22+ 与 Codex CLI。';
+        configure.hidden = result.ready;
+        remove.hidden = !result.managed;
+        if (action === 'status' && !result.ready) guide.hidden = false;
+      } catch (e) {
+        state.textContent = '配置未完成';
+        help.textContent = e.message;
+        remove.hidden = true;
+      } finally {
+        configure.disabled = remove.disabled = false;
+      }
+    }
+    guide.append(
+      state,
+      help,
+      configure,
+      remove,
+      button('收起', () => {
+        guide.hidden = true;
+      }),
+    );
+    header.insertBefore(setupBtn, intensity);
+    host.append(guide);
+    configureAI('status');
     api.backend
       .invoke('studioStatus', {})
       .then((result) => {
@@ -466,17 +506,37 @@ export function mount(root, api) {
     if (kind === 'range') a = frame();
     sync();
   }
+  let shared = null;
   async function loadProject(data, shot = 1) {
     const doc = projectFrom(data);
     const id = 'vibe-project:1:' + JSON.stringify([doc.project, doc.version]);
     const token = ++loadId;
-    const saved = await access(id);
-    if (token !== loadId || writing || body.value.trim() || editing) return;
+    let saved;
     const signature = JSON.stringify([
       doc.fps,
       doc.frames,
       doc.paths.map((s) => [s.id, s.start, s.end, s.chapter]),
     ]);
+    const context = { project: doc.project, version: doc.version, signature };
+    const syncNotes = api.backend?.invoke
+      ? (change) => api.backend.invoke('reviewNotes', { ...context, ...change })
+      : api.accessNotes && doc.project === api.project?.project && doc.version === api.project?.version
+        ? api.accessNotes
+        : null;
+    if (syncNotes) {
+      saved = await syncNotes();
+      if (!saved.seq && api.backend?.invoke) {
+        const legacy = await access(id).catch(() => null);
+        if (
+          legacy?.notes?.length &&
+          legacy.signature === signature &&
+          token === loadId &&
+          confirm('检测到旧版批注。将它们复制到本机共享审片记录，供 Vibe MCP 读取？')
+        )
+          saved = await syncNotes({ seq: 0, notes: legacy.notes });
+      }
+    } else saved = await access(id);
+    if (token !== loadId || writing || body.value.trim() || editing) return;
     if (saved && saved.signature !== signature)
       throw Error('同版本镜号、章节或时间线已变化，请更新 version 后重开');
     video.pause();
@@ -488,6 +548,7 @@ export function mount(root, api) {
     bound = false;
     virtual = true;
     flow.hide();
+    shared = syncNotes;
     project = { project: doc.project, version: doc.version, frames: doc.frames, signature };
     key = id;
     fps.value = String(doc.fps);
@@ -502,7 +563,7 @@ export function mount(root, api) {
     name.textContent = doc.title + ' · ' + doc.version;
     name.title = name.textContent;
     save.textContent = '保存意见';
-    status.textContent = '分镜模式';
+    status.textContent = shared ? '分镜 · 本机共享' : '分镜模式';
     intro.hidden = true;
     scrub.max = last();
     rebuild();
@@ -668,13 +729,16 @@ export function mount(root, api) {
     flow.hide();
     render();
     try {
-      const saved = await access(key, {
-        fps: Number(fps.value),
-        notes,
-        paths: project ? [] : paths,
-        signature: project?.signature,
-        seq,
-      });
+      const saved =
+        project && shared
+          ? await shared({ notes, seq })
+          : await access(key, {
+              fps: Number(fps.value),
+              notes,
+              paths: project ? [] : paths,
+              signature: project?.signature,
+              seq,
+            });
       seq = saved.seq;
       notify('已保存到本机');
     } catch (e) {
@@ -778,7 +842,10 @@ export function mount(root, api) {
       bound = false;
       file.value = '';
       if (uri) URL.revokeObjectURL(uri);
-      uri = f === api.movie && api.movie?.url === '/film.mp4' ? api.movie.url : URL.createObjectURL(f);
+      uri =
+        f === api.movie && ['/film.mp4', 'film.mp4'].includes(api.movie?.url)
+          ? api.movie.url
+          : URL.createObjectURL(f);
       video.onerror = () => {
         if (token === loadId) {
           notify('无法播放此视频，已保留分镜与批注');

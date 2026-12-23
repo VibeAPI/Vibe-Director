@@ -1,3 +1,5 @@
+import { setup } from './setup.mjs';
+import { feedback } from './workflow.mjs';
 // Host side: never receives video bytes or the user's source file.
 import { DatabaseSync } from 'node:sqlite';
 import { execFile } from 'node:child_process';
@@ -164,6 +166,17 @@ async function local(open) {
   }
 }
 export function activate(ctx) {
+  let configuring = false;
+  ctx.handle('workflowSetup', async ({ action }) => {
+    if (configuring) throw Error('正在配置，请稍后再试');
+    configuring = true;
+    try {
+      return await setup(action);
+    } finally {
+      configuring = false;
+    }
+  });
+  ctx.handle('reviewNotes', (input) => feedback(input));
   ctx.handle('studioStatus', () => local(false));
   ctx.handle('openStudio', () => local(true));
   const b = bridge(ctx.dataDir);

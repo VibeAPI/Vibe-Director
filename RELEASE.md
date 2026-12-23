@@ -1,9 +1,10 @@
-**Vibe Director · Vibe Coding 视频生成与评审**
+**Vibe Director 0.7.0 · AI 工作流与逐镜审片**
 
-从 Assets 下载 `vibe-director-v0.5.0.zip`，在插件中心导入。独立浏览器模式请使用源代码中的 `index.html`，详见 README。
+下载 `vibe-director-v0.7.0.zip` 导入 CodexHost 插件中心。在「AI 工作流」选择「安装并启用」，新开会话使用。配置需要 Node.js 22+、Codex CLI；MP4 校验使用 ffprobe。
 
-- 关联分镜 JSON 和含 `@vibe-shot` 注释的 Python / JS / TS 源码，查看批注对应的文件和位置。
-- 已保存的待处理意见可预览并确认发送给选定的 CodexHost 会话。发送会启动新一轮；宿主接收并不表示已修改。没有自动发送。
-- IndexedDB 存储客户端批注及镜头映射；SQLite 记录回传状态和去重摘要。可配置静默、轻提醒、强提醒。
-- 发行包新增 Node 后端，使用 CodexHost CLI 列出会话及发送已确认的回执。视频与源码文件不上传。macOS 现有分镜服务保持可用。
-- 许可：MITNC-1.0（MIT + NO CLAUDE），见 LICENSE。
+- 发行包内置视频交付 Skill 与六项 MCP 工具，支持创建分镜包、校验、定位、读取意见和打开分镜或成片。
+- 先打开 `.vibe.json`，再绑定同版视频；支持单帧、本镜头、本章和自选段。
+- 插件与 MCP 审片页按项目和版本共享本地意见。回传会话仍需预览确认。静态页面和纯视频意见仍独立保存。
+- 移除插件前可从「AI 工作流」移除配置，保留审片记录。
+
+许可：MITNC-1.0，见 LICENSE。

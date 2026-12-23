@@ -103,3 +103,67 @@ test('reject bad timelines and external previews before opening any media', () =
   }
   assert.throws(() => projectFrom({ ...board, frames: 91 }));
 });
+
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { setup } from '../setup.mjs';
+import { invoke, reviewServer, tools } from '../director.mjs';
+import { load, feedback, signature } from '../workflow.mjs';
+
+test('one-click setup is repeatable and removal only touches managed files', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'vibe-setup-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  let transport = null;
+  const cli = async (bin, args) => {
+    if (bin === 'node') return { stdout: process.execPath };
+    if (bin === process.execPath) return { stdout: '24' };
+    assert.equal(bin, 'codex');
+    assert.equal(args[2], 'vibe_director');
+    if (args[1] === 'get') return { stdout: JSON.stringify({ transport }) };
+    if (args[1] === 'add') transport = { command: args[4], args: [args[5]] };
+    else if (args[1] === 'remove') transport = null;
+  };
+  assert.equal((await setup('status', home, cli)).ready, false);
+  await setup('install', home, cli);
+  await setup('install', home, cli);
+  assert.equal((await setup('status', home, cli)).ready, true);
+  assert.equal((await import(transport.args[0])).tools.length, 6);
+  await setup('remove', home, cli);
+  assert.equal(transport, null);
+  const skill = join(home, 'skills/vibe-video-delivery/SKILL.md');
+  assert.equal(existsSync(skill), false);
+  writeFileSync(skill, 'local changes');
+  await assert.rejects(setup('install', home, cli));
+  assert.equal(readFileSync(skill, 'utf8'), 'local changes');
+});
+test('build a source project, serve only its review assets and reject stale notes', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vibe-board-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, 'demo.vibe.json'),
+    timeline = join(root, 'timeline.json');
+  const source = structuredClone(board);
+  source.shots.forEach((s) => (s.sources[0].file = 'scene.txt'));
+  writeFileSync(join(root, 'scene.txt'), 'start\nnext\nend');
+  writeFileSync(timeline, JSON.stringify(source));
+  await invoke('vibe_create_project', { root, timeline, output: file });
+  assert.equal((await invoke('vibe_get_shot', { file, shot: 2 })).sources[0].excerpt, 'next');
+  assert.equal((await invoke('vibe_validate_project', { file })).frames, 90);
+  await assert.rejects(invoke('vibe_get_shot', { file, shot: 4 }));
+  const pkg = await load(file);
+  const { server, url } = await reviewServer(pkg, 2, null, root);
+  t.after(() => server.close());
+  assert.equal((await fetch(url + 'project.json')).status, 200);
+  assert.equal((await fetch(url + 'scene.txt')).status, 404);
+  assert.equal((await fetch(url + 'film.mp4')).status, 404);
+  const send = () =>
+    fetch(url + 'notes', {
+      method: 'POST',
+      headers: { Origin: new URL(url).origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seq: 0, notes: [{ body: 'timing', start: 28, end: 33 }] }),
+    });
+  assert.equal((await send()).status, 200);
+  assert.equal((await send()).status, 409);
+  const input = { project: board.project, version: board.version, signature: signature(pkg.doc) };
+  assert.equal((await feedback(input, root)).notes[0].body, 'timing');
+  await assert.rejects(feedback({ ...input, signature: 'changed' }, root));
+  assert.deepEqual((await feedback({ ...input, version: 'other' }, root)).notes, []);
+});

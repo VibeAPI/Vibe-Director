@@ -18,6 +18,7 @@ for field in ('name', 'description', 'details'):
 files = ['manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs',m['page']['entry'],m['page']['style'],m['icon'],*m['screenshots']]
 if set(files) != {'manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs','page.mjs','page.css','assets/icon.png','assets/preview.jpg'}:
     raise SystemExit('Review the release file allowlist')
+files += ['setup.mjs', 'director.mjs', 'workflow.mjs', 'skills/vibe-video-delivery/SKILL.md', 'skills/vibe-video-delivery/agents/openai.yaml']
 out = root / 'dist'
 out.mkdir(exist_ok=True)
 archive = out / f'vibe-director-{version}.zip'

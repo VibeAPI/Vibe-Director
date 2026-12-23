@@ -1,0 +1,4 @@
+interface:
+  display_name: "Vibe 视频制作与交付"
+  short_description: "从分镜源生成 Vibe 逐镜审片包，校验镜号、时间线、代码定位与成片"
+  default_prompt: "使用 $vibe-video-delivery 为这个视频生成可逐镜审阅的分镜包，并核对成片时间码。"

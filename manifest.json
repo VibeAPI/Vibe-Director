@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "vibe-director",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "author": "VibeAPI",
   "repository": "https://github.com/VibeAPI/Vibe-Director",
   "name": {
@@ -9,12 +9,12 @@
     "en": "Vibe Director"
   },
   "description": {
-    "zh-CN": "为 Vibe Coding 视频生成而设计。解析源码中的镜头标记，按帧或片段批注，回传带时间码的修改清单。",
-    "en": "Review videos made with Vibe Coding. Parse shot markers, annotate frames or ranges, and send timecoded feedback to your agent."
+    "zh-CN": "先审分镜，再对成片。支持源码定位、逐镜与整章批注、时间轴和意见回传。",
+    "en": "Review source storyboards first, then attach the render. Annotate frames, shots, chapters and ranges."
   },
   "details": {
-    "zh-CN": "在本地打开视频，关联带 @vibe-shot 标记的 Python、JavaScript、TypeScript 源码或分镜 JSON。用 I / O 标记片段，点击意见回看，按处理状态筛选。可导出 Markdown / JSON，也可预览并确认回传到指定 CodexHost 会话。视频不上传，源码仅在本地解析。支持恒定帧率素材、批注本地保存及三级提醒。",
-    "en": "Open a local video and link a storyboard JSON file or Python, JavaScript or TypeScript source with @vibe-shot markers. Mark ranges with I/O, jump to notes, and track fixes. Export Markdown or JSON, or preview and send feedback to a selected CodexHost thread. Video and source files stay on-device. Includes manual CFR selection, local note storage and three alert levels."
+    "zh-CN": "直接打开 .vibe.json 查看剧本、预览与代码摘录，未出片也能批注。绑定同版成片后继续审查单帧、镜头、整章或自选段。保留旧视频、镜头标记及明确确认后回传。",
+    "en": "Open a .vibe.json storyboard before rendering, review source excerpts and previews, and attach a matching movie to continue the same review. Legacy video and source markers remain supported."
   },
   "categories": [
     "workflow",

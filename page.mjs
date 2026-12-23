@@ -1,4 +1,4 @@
-import { parseSource, matches } from './source.mjs';
+import { parseSource, matches, projectFrom, chaptersOf } from './source.mjs';
 import { access, feedbackUI } from './review.mjs';
 const pad = (n) => String(n).padStart(2, '0');
 function time(frame, fps) {
@@ -42,15 +42,23 @@ export function mount(root, api) {
   file.type = 'file';
   file.accept = 'video/*';
   file.hidden = true;
-  const name = node('span', 'vd-name', '未选择视频'),
-    choose = button('打开视频', () => file.click(), 'vd-primary');
+  const name = node('span', 'vd-name', '未打开项目'),
+    choose = button('打开视频', () =>
+      project &&
+      api.movie &&
+      project.project === api.project?.project &&
+      project.version === api.project.version &&
+      !bound
+        ? open(api.movie)
+        : file.click(),
+    );
   const json = button('JSON', () => exportNotes(true)),
     md = button('导出清单 ↓', () => exportNotes(false));
   const attach = node('input');
   attach.type = 'file';
   attach.accept = '.json,.py,.js,.jsx,.tsx,.ts';
   attach.hidden = true;
-  const sourceButton = button('关联源码', () => attach.click()),
+  const sourceButton = button('打开分镜包', () => attach.click(), 'vd-primary'),
     back = button(
       '回传意见',
       () => {
@@ -105,7 +113,45 @@ export function mount(root, api) {
     notify('通知强度：' + intensity.selectedOptions[0].text);
   };
   const locationLabel = node('div', 'vd-source');
-  header.append(brand, title, name, choose, sourceButton, md, json, intensity, back, file, attach);
+  const standalone = button('仅审视频', () => {
+    if (body.value.trim() || editing) return notify('请先保存草稿');
+    flow.hide();
+    video.pause();
+    project = null;
+    virtual = false;
+    bound = false;
+    ready = false;
+    paths = [];
+    notes = [];
+    video.onloadedmetadata = video.onerror = null;
+    video.removeAttribute('src');
+    video.load();
+    if (uri) URL.revokeObjectURL(uri);
+    uri = '';
+    loadId++;
+    intro.hidden = false;
+    name.textContent = '未打开项目';
+    a = b = pinned = null;
+    seq = 0;
+    status.textContent = '';
+    rebuild();
+    render();
+    file.click();
+  });
+  header.append(
+    brand,
+    title,
+    name,
+    sourceButton,
+    choose,
+    standalone,
+    md,
+    json,
+    intensity,
+    back,
+    file,
+    attach,
+  );
   if (api.backend?.invoke) {
     api.backend
       .invoke('studioStatus', {})
@@ -132,11 +178,14 @@ export function mount(root, api) {
   const intro = node('div', 'vd-empty');
   intro.append(
     node('div', 'vd-emblem', '▷'),
-    node('strong', '', '选择一段视频开始审片'),
-    node('p', '', '可拖入本地文件，视频仅在当前设备播放。'),
-    button('选择视频', () => file.click(), 'vd-primary'),
+    node('strong', '', '从分镜开始审片'),
+    node('p', '', '拖入 .vibe.json，先审剧本与画面，再绑定成片。'),
+    button('选择分镜包', () => attach.click(), 'vd-primary'),
+    button('仅审视频', () => file.click()),
   );
-  stage.append(video, intro);
+  const still = node('div', 'vd-still');
+  still.hidden = true;
+  stage.append(video, intro, still);
   const controls = node('div', 'vd-row');
   const fps = select(
     '帧率',
@@ -151,7 +200,17 @@ export function mount(root, api) {
       video.muted = !video.muted;
       mute.textContent = video.muted ? '静音' : '原声';
     });
-  controls.append(play, prev, next, timer, fps, mute);
+  const before = button('上一镜', () => jump(-1)),
+    after = button('下一镜', () => jump(1));
+  const view = button('看分镜', () => {
+    const n = frame();
+    video.pause();
+    virtual = !virtual;
+    cursor = n;
+    if (!virtual) video.currentTime = (cursor + 0.5) / +fps.value;
+    sync();
+  });
+  controls.append(before, prev, play, next, after, timer, view, fps, mute);
   const rail = node('div', 'vd-rail'),
     marks = node('div', 'vd-marks'),
     scrub = node('input');
@@ -165,17 +224,28 @@ export function mount(root, api) {
   const inBtn = button('I  设起点', () => mark('in')),
     outBtn = button('O  设终点', () => mark('out')),
     clear = button('清除选区', () => {
-      a = b = null;
-      sync();
+      selectMode(paths.length ? 'shot' : 'frame');
     }),
     length = node('span', 'vd-sub');
-  range.append(inBtn, outBtn, clear, length);
+  const replay = button('回放选区', () => {
+    const point = bounds();
+    seek(point.start);
+    until = point.end;
+    toggle();
+  });
+  range.append(inBtn, outBtn, clear, replay, length);
   const tip = node(
     'div',
     'vd-help',
-    '空格  播放 / 暂停　　← →  逐帧　　I / O  选片段　　⌘ / Ctrl + Enter  保存',
+    'Shift + ← →  逐镜　　← →  逐帧　　I / O  选片段　　⌘ / Ctrl + Enter  保存',
   );
-  left.append(stage, controls, rail, range, locationLabel, tip);
+  const strip = node('div', 'vd-strip'),
+    chaptersBar = node('div', 'vd-chapters'),
+    detail = node('details', 'vd-code'),
+    summary = node('summary', '', '查看制作源码'),
+    snippets = node('div');
+  detail.append(summary, snippets);
+  left.append(stage, controls, strip, rail, chaptersBar, range, locationLabel, detail, tip);
   const panel = node('aside'),
     panelHead = node('div', 'vd-row'),
     count = node('b'),
@@ -194,10 +264,37 @@ export function mount(root, api) {
   const save = button('保存意见', submit, 'vd-primary'),
     status = node('span', 'vd-sub'),
     actions = node('div', 'vd-row');
-  actions.append(status, save);
-  form.append(anchor, body, actions);
+  const cancel = button('取消编辑', () => {
+    body.value = '';
+    editing = pinned = a = b = null;
+    mode = paths.length ? 'shot' : 'frame';
+    save.textContent = '保存意见';
+    sync();
+  });
+  actions.append(status, cancel, save);
+  const modes = node('div', 'vd-modes');
+  const kinds = { frame: '单帧', shot: '本镜头', chapter: '本章', range: '自选段' };
+  for (const [k, title] of Object.entries(kinds)) {
+    const btn = button(title, () => selectMode(k));
+    btn.dataset.kind = k;
+    modes.append(btn);
+  }
+  const scope = node('b', 'vd-scope');
+  form.append(modes, scope, anchor, body, actions);
   const list = node('div', 'vd-list');
-  panel.append(panelHead, form, list);
+  const tabs = node('div', 'vd-tabs'),
+    boards = node('div', 'vd-boards');
+  const discuss = button('审片意见', () => tab(false)),
+    browse = button('分镜剧本', () => tab(true));
+  tabs.append(discuss, browse);
+  panel.append(tabs, panelHead, form, list, boards);
+  function tab(browsing) {
+    boards.hidden = !browsing;
+    for (const e of [panelHead, form, list]) e.hidden = browsing;
+    browse.setAttribute('aria-pressed', browsing);
+    discuss.setAttribute('aria-pressed', !browsing);
+    if (browsing) reveal();
+  }
   main.append(left, panel);
   const flow = feedbackUI({
     api,
@@ -214,10 +311,13 @@ export function mount(root, api) {
         blocked: !!body.value.trim() || writing || !ready,
         text: JSON.stringify(
           {
+            ...identity(),
             video: name.textContent,
             fps: Number(fps.value),
             endInclusive: true,
-            notes: open.map(({ timecode, start, end, body, source }) => ({
+            notes: open.map(({ timecode, start, end, body, source, kind, shotIds }) => ({
+              kind,
+              shotIds,
               timecode,
               start,
               end,
@@ -243,25 +343,198 @@ export function mount(root, api) {
   function sortedEntries() {
     return [...notes]
       .sort((x, y) => x.start - y.start)
-      .map((n) => ({ ...n, timecode: label(n), source: matches(paths, n) }));
+      .map((n) => ({
+        ...n,
+        timecode: label(n),
+        source: matches(paths, n),
+        shotIds: paths
+          .filter((s) => s.start <= n.end && s.end >= n.start)
+          .map((s) => s.id)
+          .filter(Boolean),
+      }));
   }
-  attach.onchange = async () => {
-    const f = attach.files[0];
-    attach.value = '';
-    if (!f || !ready) return;
+  let project = null,
+    virtual = false,
+    cursor = 0,
+    mode = 'frame',
+    pinned = null,
+    active = -1,
+    chapters = [],
+    bound = false,
+    until = null;
+  const identity = () =>
+    project ? { project: project.project, version: project.version, frames: project.frames } : {};
+  const at = (rows, f) => rows.find((s) => s.start <= f && f <= s.end);
+  function jump(by) {
+    const n = frame(),
+      s =
+        by > 0
+          ? paths.find((x) => x.start > n)
+          : paths.findLast((x) => x.start < (at(paths, n)?.start ?? n));
+    if (s) seek(s.start);
+  }
+  function reveal() {
+    const card = boards.children[active];
+    if (card && !boards.hidden)
+      boards.scrollTop = Math.max(0, card.offsetTop - boards.clientHeight * 0.25);
+  }
+  function picture(s) {
+    const img = node('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.src = s.preview;
+    return img;
+  }
+  function rebuild() {
+    active = -1;
+    detail.hidden = true;
+    chapters = chaptersOf(paths);
+    tab(false);
+    tabs.hidden = strip.hidden = before.hidden = after.hidden = !paths.length;
+    boards.replaceChildren();
+    strip.replaceChildren();
+    chaptersBar.replaceChildren();
+    browse.textContent = `分镜剧本 · ${paths.length}`;
+    for (const [i, s] of paths.entries()) {
+      const row = button('', () => seek(s.start), 'vd-card');
+      if (s.preview) row.append(picture(s));
+      const text = node('div');
+      text.append(
+        node('small', '', tc(s.start) + '  ' + (s.chapter || '')),
+        node('b', '', pad(i + 1) + '  ' + s.title),
+        node('span', '', [s.speaker, s.dialogue || s.action].filter(Boolean).join('　')),
+      );
+      row.append(text);
+      boards.append(row);
+    }
+    for (const ch of chapters) {
+      const btn = button(ch.title, () => seek(ch.start));
+      btn.title = label(ch);
+      chaptersBar.append(btn);
+    }
+    const count = Math.min(14, paths.length);
+    for (let i = 0; i < count; i++) {
+      const sample =
+        at(paths, Math.floor(((i + 0.5) * (last() + 1)) / count)) ||
+        paths[Math.floor((i * paths.length) / count)];
+      const tile = button('', () => seek(sample.start));
+      tile.title = sample.title;
+      tile.setAttribute('aria-label', sample.title);
+      if (sample.preview) tile.append(picture(sample));
+      else tile.textContent = sample.title;
+      strip.append(tile);
+    }
+    mode = paths.length ? 'shot' : 'frame';
+    pinned = null;
+    until = null;
+  }
+  function highlight(s) {
+    const i = paths.indexOf(s);
+    if (i === active) return;
+    boards.children[active]?.removeAttribute('aria-current');
+    active = i;
+    boards.children[i]?.setAttribute('aria-current', 'true');
+    reveal();
+    [...chaptersBar.children].forEach((btn, j) =>
+      btn.setAttribute('aria-current', chapters[j] === at(chapters, frame())),
+    );
+    still.replaceChildren();
+    snippets.replaceChildren();
+    detail.hidden = !s?.sources;
+    if (!s) return;
+    if (s.preview) still.append(picture(s));
+    const description = node('div', 'vd-script');
+    description.append(
+      node('small', '', `${s.chapter || ''}  /  第 ${i + 1} 镜 · 分镜预览`),
+      node('strong', '', s.title),
+      node('p', '', [s.speaker, s.dialogue].filter(Boolean).join('　')),
+      node('div', '', s.action),
+    );
+    if (s.sound) description.append(node('small', '', '声音 · ' + s.sound));
+    still.append(description);
+    for (const r of s.sources || []) {
+      snippets.append(node('div', '', `${r.file}:${r.line}`));
+      if (r.excerpt) snippets.append(node('pre', '', r.excerpt));
+    }
+  }
+  function selectMode(kind) {
+    if (body.value.trim() || editing) return notify('请先保存或清空草稿，再更改批注范围');
+    video.pause();
+    mode = kind;
+    pinned = null;
+    a = b = null;
+    if (kind === 'range') a = frame();
+    sync();
+  }
+  async function loadProject(data, shot = 1) {
+    const doc = projectFrom(data);
+    const id = 'vibe-project:1:' + JSON.stringify([doc.project, doc.version]);
+    const token = ++loadId;
+    const saved = await access(id);
+    if (token !== loadId || writing || body.value.trim() || editing) return;
+    const signature = JSON.stringify([
+      doc.fps,
+      doc.frames,
+      doc.paths.map((s) => [s.id, s.start, s.end, s.chapter]),
+    ]);
+    if (saved && saved.signature !== signature)
+      throw Error('同版本镜号、章节或时间线已变化，请更新 version 后重开');
+    video.pause();
+    video.onloadedmetadata = video.onerror = null;
+    video.removeAttribute('src');
+    video.load();
+    if (uri) URL.revokeObjectURL(uri);
+    uri = '';
+    bound = false;
+    virtual = true;
+    flow.hide();
+    project = { project: doc.project, version: doc.version, frames: doc.frames, signature };
+    key = id;
+    fps.value = String(doc.fps);
+    paths = doc.paths;
+    ready = true;
+    notes = saved?.notes || [];
+    seq = saved?.seq || 0;
+    editing = a = b = null;
+    conflict = false;
+    filter.value = 'all';
+    cursor = paths[shot - 1]?.start || 0;
+    name.textContent = doc.title + ' · ' + doc.version;
+    name.title = name.textContent;
+    save.textContent = '保存意见';
+    status.textContent = '分镜模式';
+    intro.hidden = true;
+    scrub.max = last();
+    rebuild();
+    render();
+  }
+  async function readFile(f) {
+    if (!f || writing || flow.isBusy()) return;
+    if (body.value.trim() || editing) return notify('请先保存草稿');
     const current = loadId;
     try {
-      if (f.size > 4000000) throw Error('源码文件不能超过 4 MB');
+      if (f.size > 32000000) throw Error('分镜包请控制在 32 MB 以内');
       const raw = await f.text();
       if (current !== loadId || writing) return;
+      if (/\.json$/i.test(f.name)) {
+        const data = JSON.parse(raw);
+        if (data?.format === 'vibe/1') return await loadProject(data);
+      }
+      if (!ready || project) throw Error('请打开 vibe/1 分镜包。旧版标记请先单独打开视频后关联。');
       const timeline = parseSource(raw, f.name, last() + 1);
       if (paths.length && notes.length && !confirm('更换关联会重新计算所有意见的源码位置，是否继续？'))
         return;
       paths = timeline;
+      rebuild();
       persist();
     } catch (e) {
       notify(e instanceof SyntaxError ? 'JSON 格式不正确' : e.message);
     }
+  }
+  attach.onchange = () => {
+    const f = attach.files[0];
+    attach.value = '';
+    readFile(f);
   };
   let uri = '',
     key = '',
@@ -271,31 +544,71 @@ export function mount(root, api) {
     raf = 0,
     ready = false,
     editing = null;
-  const last = () => (ready ? Math.max(0, Math.ceil(video.duration * Number(fps.value)) - 1) : 0);
-  const frame = () => Math.min(last(), Math.round(video.currentTime * Number(fps.value)) || 0);
+  const last = () =>
+    project
+      ? project.frames - 1
+      : ready
+        ? Math.max(0, Math.ceil(video.duration * Number(fps.value)) - 1)
+        : 0;
+  const frame = () =>
+    virtual ? cursor : Math.min(last(), Math.floor(video.currentTime * Number(fps.value) + 1e-6) || 0);
   const tc = (n) => time(n, Number(fps.value));
   const label = (n) => tc(n.start) + (n.end !== n.start ? ' – ' + tc(n.end) : '');
   function bounds() {
-    const start = a ?? frame(),
-      end = b ?? start;
-    return { start: Math.min(start, end), end: Math.max(start, end) };
+    if (pinned) return pinned;
+    const n = frame();
+    const segment = mode === 'shot' ? at(paths, n) : mode === 'chapter' ? at(chapters, n) : null;
+    if (segment) return { kind: mode, start: segment.start, end: segment.end };
+    if (mode !== 'range') return { kind: 'frame', start: n, end: n };
+    const start = a ?? n,
+      end = b ?? n;
+    return { kind: mode, start: Math.min(start, end), end: Math.max(start, end) };
   }
   function sync() {
     const f = frame();
     timer.textContent = tc(f);
     scrub.value = f;
     length.textContent = ready ? '总长 ' + tc(last() + 1) : '';
-    anchor.textContent = ready
-      ? (a === null && b === null ? '当前帧  ' : '片段  ') + label(bounds())
-      : '先打开本地视频';
-    for (const e of [prev, play, next, inBtn, outBtn, scrub, mute, body, save]) e.disabled = !ready;
-    clear.disabled = a === null && b === null;
+    const current = at(paths, f),
+      point = bounds(),
+      target = at(paths, point.start);
+    strip.style.setProperty('--cursor', `${((f + 0.5) / Math.max(1, last() + 1)) * 100}%`);
+    highlight(current);
+    const chapter = at(chapters, point.start);
+    scope.textContent = ready
+      ? (pinned ? '已锁定 · ' : '') +
+        (point.kind === 'chapter'
+          ? chapter?.title || '本章'
+          : target
+            ? `第 ${paths.indexOf(target) + 1} 镜 · ${target.title}`
+            : kinds[point.kind])
+      : '';
+    anchor.textContent = ready ? label(point) : '先打开分镜包或视频';
+    for (const btn of modes.children) {
+      const k = btn.dataset.kind;
+      btn.setAttribute('aria-pressed', k === point.kind);
+      btn.disabled = !ready || (k === 'shot' && !current) || (k === 'chapter' && !at(chapters, f));
+    }
+    video.hidden = !ready || virtual;
+    still.hidden = !ready || !virtual;
+    view.hidden = !project || !bound;
+    view.textContent = virtual ? '看成片' : '看分镜';
+    choose.textContent = project ? (bound ? '更换成片' : '绑定成片') : '打开视频';
+    sourceButton.textContent = ready && !project ? '关联源码' : '打开分镜包';
+    for (const e of [prev, next, inBtn, outBtn, scrub, body, save]) e.disabled = !ready;
+    play.disabled = mute.disabled = !ready || virtual;
+    before.disabled = !current || current === paths[0];
+    after.disabled = !current || current === paths.at(-1);
+    clear.disabled = a === null && b === null && !pinned;
+    replay.disabled = !ready || virtual || point.start === point.end;
     fps.disabled = notes.length > 0 || editing !== null || !!paths.length || !ready;
-    save.disabled = !ready || writing || conflict;
-    sourceButton.disabled = !ready || writing || conflict;
-    choose.disabled = writing || flow.isBusy();
+    cancel.hidden = !editing;
+    save.disabled = !ready || writing || conflict || !body.value.trim();
+    sourceButton.disabled = writing || flow.isBusy();
+    standalone.hidden = !project;
+    standalone.disabled = choose.disabled = writing || flow.isBusy();
     back.disabled = writing || conflict || !notes.some((n) => !n.done) || !ready || flow.isBusy();
-    const near = matches(paths, bounds());
+    const near = matches(paths, { start: f, end: f });
     locationLabel.textContent = paths.length
       ? near.slice(0, 3).join(' / ') || '当前帧未映射到镜头'
       : '关联分镜 JSON 或含 @vibe-shot 标记的 Python、JS、TS 源码。';
@@ -304,12 +617,16 @@ export function mount(root, api) {
   function seek(n) {
     if (!ready) return;
     video.pause();
-    video.currentTime = Math.max(0, Math.min(last(), n)) / Number(fps.value);
+    until = null;
+    cursor = Math.max(0, Math.min(last(), n));
+    if (!virtual) video.currentTime = (cursor + 0.5) / Number(fps.value);
     sync();
   }
   function mark(side) {
     if (!ready) return;
     video.pause();
+    if (pinned) return notify('请先保存或清空草稿');
+    mode = 'range';
     if (side === 'in') {
       a = frame();
       b = null;
@@ -320,11 +637,15 @@ export function mount(root, api) {
     sync();
   }
   function toggle() {
-    if (!ready) return;
+    if (!ready || virtual) return;
     if (!video.paused) video.pause();
     else video.play().catch(() => (status.textContent = '视频播放失败'));
   }
   function update() {
+    if (until !== null && frame() >= until) {
+      seek(until);
+      return;
+    }
     sync();
     if (!video.paused) raf = requestAnimationFrame(update);
   }
@@ -334,6 +655,7 @@ export function mount(root, api) {
     update();
   };
   video.onpause = () => {
+    until = null;
     play.textContent = '▶';
     cancelAnimationFrame(raf);
     sync();
@@ -346,7 +668,13 @@ export function mount(root, api) {
     flow.hide();
     render();
     try {
-      const saved = await access(key, { fps: Number(fps.value), notes, paths, seq });
+      const saved = await access(key, {
+        fps: Number(fps.value),
+        notes,
+        paths: project ? [] : paths,
+        signature: project?.signature,
+        seq,
+      });
       seq = saved.seq;
       notify('已保存到本机');
     } catch (e) {
@@ -373,14 +701,20 @@ export function mount(root, api) {
       const link = button(
         label(note),
         () => {
+          if (body.value.trim() && editing !== note.id) return notify('请先保存或清空草稿');
           seek(note.start);
-          a = note.start;
-          b = note.end;
+          mode = note.kind || (note.start === note.end ? 'frame' : 'range');
+          pinned = null;
+          a = mode === 'range' ? note.start : null;
+          b = mode === 'range' ? note.end : null;
           sync();
         },
         'vd-link',
       );
-      row.append(link, node('small', '', note.done ? '已解决' : '待处理'));
+      row.append(
+        link,
+        node('small', '', (kinds[note.kind] || '批注') + ' · ' + (note.done ? '已解决' : '待处理')),
+      );
       const footer = node('div', 'vd-row');
       footer.append(
         button(note.done ? '重新打开' : '✓ 标为解决', () => {
@@ -396,6 +730,7 @@ export function mount(root, api) {
           link.click();
           body.value = note.body;
           editing = note.id;
+          pinned = { kind: mode, start: note.start, end: note.end };
           save.textContent = '更新意见';
           body.focus();
           sync();
@@ -423,18 +758,53 @@ export function mount(root, api) {
     editing = null;
     save.textContent = '保存意见';
     body.value = '';
-    a = b = null;
+    pinned = a = b = null;
+    mode = paths.length ? 'shot' : 'frame';
     filter.value = 'all';
     persist();
   }
   function open(f) {
     if (!f || writing || flow.isBusy()) return;
-    if (body.value.trim()) {
+    if (body.value.trim() || editing) {
       status.textContent = '请保存或清空草稿后换片';
       file.value = '';
       return;
     }
     video.pause();
+    if (project) {
+      const token = ++loadId;
+      cursor = frame();
+      virtual = true;
+      bound = false;
+      file.value = '';
+      if (uri) URL.revokeObjectURL(uri);
+      uri = f === api.movie && api.movie?.url === '/film.mp4' ? api.movie.url : URL.createObjectURL(f);
+      video.onerror = () => {
+        if (token === loadId) {
+          notify('无法播放此视频，已保留分镜与批注');
+          sync();
+        }
+      };
+      video.onloadedmetadata = () => {
+        if (token !== loadId) return;
+        if (
+          !Number.isFinite(video.duration) ||
+          Math.abs(video.duration * Number(fps.value) - project.frames) > 0.51
+        ) {
+          notify('成片时长与分镜不匹配，未绑定。请核对版本与帧率');
+          sync();
+          return;
+        }
+        bound = true;
+        virtual = false;
+        video.currentTime = (cursor + 0.5) / Number(fps.value);
+        status.textContent = '已绑定 · ' + f.name;
+        sync();
+      };
+      video.src = uri;
+      sync();
+      return;
+    }
     ready = false;
     notes = [];
     editing = null;
@@ -444,6 +814,7 @@ export function mount(root, api) {
     key = 'vibe-director:1:' + JSON.stringify([f.name, f.size, f.lastModified]);
     flow.hide();
     paths = [];
+    rebuild();
     seq = 0;
     conflict = false;
     const current = ++loadId;
@@ -485,6 +856,7 @@ export function mount(root, api) {
       scrub.max = last();
       intro.hidden = true;
       video.hidden = false;
+      rebuild();
       render();
     };
     video.onerror = () => {
@@ -501,7 +873,13 @@ export function mount(root, api) {
     const entries = sortedEntries();
     const text = asJSON
       ? JSON.stringify(
-          { file: name.textContent, fps: Number(fps.value), endInclusive: true, notes: entries },
+          {
+            ...identity(),
+            file: name.textContent,
+            fps: Number(fps.value),
+            endInclusive: true,
+            notes: entries,
+          },
           null,
           2,
         )
@@ -528,9 +906,15 @@ export function mount(root, api) {
   stage.ondragover = (e) => e.preventDefault();
   stage.ondrop = (e) => {
     e.preventDefault();
-    open(e.dataTransfer.files[0]);
+    const f = e.dataTransfer.files[0];
+    if (f && /\.(json|py|jsx?|tsx?)$/i.test(f.name)) readFile(f);
+    else open(f);
   };
   body.onfocus = () => video.pause();
+  body.oninput = () => {
+    if (!editing) pinned = body.value.trim() ? bounds() : null;
+    sync();
+  };
   host.tabIndex = 0;
   host.onkeydown = (e) => {
     if (e.target === body) {
@@ -540,11 +924,24 @@ export function mount(root, api) {
       }
       return;
     }
-    if (!ready || e.target.matches('input,select,button')) return;
+    if (
+      e.isComposing ||
+      !ready ||
+      e.target.matches('input,select') ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.altKey
+    )
+      return;
+    if (e.target.matches('button') && e.key === ' ') return;
     const cmd = {
       ' ': toggle,
-      ArrowLeft: () => seek(frame() - 1),
-      ArrowRight: () => seek(frame() + 1),
+      ArrowLeft: () => (e.shiftKey ? jump(-1) : seek(frame() - 1)),
+      ArrowRight: () => (e.shiftKey ? jump(1) : seek(frame() + 1)),
+      c: () => {
+        tab(false);
+        body.focus();
+      },
       i: () => mark('in'),
       o: () => mark('out'),
     }[e.key];
@@ -556,7 +953,15 @@ export function mount(root, api) {
   host.addEventListener('click', (e) => {
     if (!e.target.closest('input,textarea,select,button')) host.focus({ preventScroll: true });
   });
+  detail.hidden = true;
+  rebuild();
   render();
+  if (api.project)
+    loadProject(api.project, api.shot)
+      .then(() => {
+        if (api.autoBind && api.movie) open(api.movie);
+      })
+      .catch((e) => notify(e.message));
   return () => {
     clearTimeout(timeout);
     loadId++;

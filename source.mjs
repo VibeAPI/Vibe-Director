@@ -46,3 +46,69 @@ export function parseSource(text, filename, frames) {
 export function matches(rows, n) {
   return rows.filter((x) => x.start <= n.end && x.end >= n.start).map((x) => `${x.where} · ${x.title}`);
 }
+
+// Portable source-first review. The JSON is data, never executable source.
+export function projectFrom(data) {
+  const string = (v) => typeof v === 'string' && !!v.trim();
+  if (data?.format !== 'vibe/1' || ![data.project, data.version, data.title].every(string))
+    throw Error('请选择 vibe/1 分镜包，包含 project、version、title');
+  if (![24, 25, 30, 50, 60].includes(data.fps) || !Number.isSafeInteger(data.frames) || data.frames < 1)
+    throw Error('请检查分镜帧率和总帧数');
+  if (!Array.isArray(data.shots) || !data.shots.length || data.shots.length > 10000)
+    throw Error('需要 1–10000 个镜头');
+  let cursor = 0;
+  const ids = new Set();
+  const paths = data.shots.map((s, i) => {
+    const error = (why) => {
+      throw Error(`第 ${i + 1} 镜：${why}`);
+    };
+    if (![s?.id, s?.chapter, s?.title, s?.action].every(string) || ids.has(s.id))
+      error('请检查镜头 ID、章节、镜名与动作');
+    ids.add(s.id);
+    if (s.start !== cursor || !Number.isSafeInteger(s.end) || s.end < cursor || s.end >= data.frames)
+      error(`帧区间应从 ${cursor} 开始，含尾帧，不能重叠或留空`);
+    cursor = s.end + 1;
+    if (
+      !Array.isArray(s.sources) ||
+      !s.sources.length ||
+      s.sources.some(
+        (r) =>
+          !string(r?.file) ||
+          /^(?:[\\/]|\w+:)|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(r.file) ||
+          !Number.isSafeInteger(r.line) ||
+          r.line < 1 ||
+          (r.excerpt != null && typeof r.excerpt !== 'string'),
+      )
+    )
+      error('需要项目内源文件相对路径和正整数行号');
+    if (
+      s.preview != null &&
+      (typeof s.preview !== 'string' ||
+        !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(s.preview))
+    )
+      error('预览应为内嵌 JPEG、PNG 或 WebP');
+    if (['dialogue', 'sound', 'speaker'].some((k) => s[k] != null && typeof s[k] !== 'string'))
+      error('剧本字段需要是文字');
+    return { ...s, where: s.sources.map((r) => `${r.file}:${r.line}`).join(' / ') };
+  });
+  if (cursor !== data.frames) throw Error('末镜尾帧与总帧数不符');
+  return {
+    project: data.project,
+    version: data.version,
+    title: data.title,
+    frames: data.frames,
+    fps: data.fps,
+    paths,
+  };
+}
+
+export function chaptersOf(paths) {
+  const chapters = [];
+  for (const s of paths) {
+    if (!s.chapter) continue;
+    const last = chapters.at(-1);
+    if (last && last.title === s.chapter && last.end + 1 === s.start) last.end = s.end;
+    else chapters.push({ title: s.chapter, start: s.start, end: s.end });
+  }
+  return chapters;
+}

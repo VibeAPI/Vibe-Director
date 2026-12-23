@@ -57,3 +57,49 @@ for (const state of ['accepted', 'unknown', 'rejected'])
       state === 'rejected' ? 'preview' : state,
     );
   });
+
+import { projectFrom, chaptersOf } from '../source.mjs';
+const segment = (i, chapter) => ({
+  id: `s${i}`,
+  chapter,
+  title: `shot${i}`,
+  action: 'walk',
+  start: i * 30,
+  end: i * 30 + 29,
+  sources: [{ file: 'src/render.py', line: i + 1 }],
+});
+const board = {
+  format: 'vibe/1',
+  project: 'sample',
+  version: 'v1',
+  title: 'test',
+  fps: 30,
+  frames: 90,
+  shots: [segment(0, 'A'), segment(1, 'A'), segment(2, 'B')],
+};
+test('source-only review: chapters and source refs use inclusive frames', () => {
+  const { paths } = projectFrom(board);
+  assert.deepEqual(chaptersOf(paths), [
+    { title: 'A', start: 0, end: 59 },
+    { title: 'B', start: 60, end: 89 },
+  ]);
+  assert.deepEqual(matches(paths, { start: 59, end: 60 }), [
+    'src/render.py:2 · shot1',
+    'src/render.py:3 · shot2',
+  ]);
+});
+test('reject bad timelines and external previews before opening any media', () => {
+  for (const change of [
+    { id: 's1' },
+    { start: 1 },
+    { end: 30 },
+    { sources: [] },
+    { sources: [{ file: '../private', line: 1 }] },
+    { preview: 'https://example.org/img.png' },
+  ]) {
+    const copy = structuredClone(board);
+    Object.assign(copy.shots[0], change);
+    assert.throws(() => projectFrom(copy));
+  }
+  assert.throws(() => projectFrom({ ...board, frames: 91 }));
+});

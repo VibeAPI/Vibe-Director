@@ -241,7 +241,7 @@ export async function rpc(req) {
     result = {
       protocolVersion: params?.protocolVersion || '2025-06-18',
       capabilities: { tools: {} },
-      serverInfo: { name: 'vibe_director', version: '0.7.0' },
+      serverInfo: { name: 'vibe_director', version: '0.8.0' },
     };
   else if (method === 'ping') result = {};
   else if (method === 'tools/list') result = { tools };

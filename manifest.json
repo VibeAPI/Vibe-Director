@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "vibe-director",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": "VibeAPI",
   "repository": "https://github.com/VibeAPI/Vibe-Director",
   "name": {
@@ -9,8 +9,8 @@
     "en": "Vibe Director"
   },
   "description": {
-    "zh-CN": "在插件内配置视频制作 Skill 和六项 MCP 工具。先审分镜，再绑定成片，逐镜意见可按项目版本读取。",
-    "en": "Set up the production skill and six MCP tools, review storyboards, and bind renders with versioned feedback."
+    "zh-CN": "可单独下载或安装剧本编导 Skill，也可配置视频制作与六项 MCP 工具。先审分镜，再绑定成片，逐镜意见可按项目版本读取。",
+    "en": "Download or install the optional screenwriting skill, configure six production tools, and review storyboards and renders."
   },
   "details": {
     "zh-CN": "直接打开 .vibe.json 查看剧本、预览与代码摘录，未出片也能批注。绑定同版成片后继续审查单帧、镜头、整章或自选段。保留旧视频、镜头标记及明确确认后回传。",

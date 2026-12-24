@@ -1,7 +1,7 @@
 """Build a reproducible, allowlisted CodexHost release with identical sidecar artwork."""
 from hashlib import sha256
 from pathlib import Path
-from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 import json
 import os
 
@@ -18,10 +18,29 @@ for field in ('name', 'description', 'details'):
 files = ['manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs',m['page']['entry'],m['page']['style'],m['icon'],*m['screenshots']]
 if set(files) != {'manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs','page.mjs','page.css','assets/icon.png','assets/preview.jpg'}:
     raise SystemExit('Review the release file allowlist')
-files += ['setup.mjs', 'director.mjs', 'workflow.mjs', 'skills/vibe-video-delivery/SKILL.md', 'skills/vibe-video-delivery/agents/openai.yaml']
+files += ['story.mjs', 'setup.mjs', 'director.mjs', 'workflow.mjs', 'skills/vibe-video-delivery/SKILL.md', 'skills/vibe-video-delivery/agents/openai.yaml']
 out = root / 'dist'
 out.mkdir(exist_ok=True)
 archive = out / f'vibe-director-{version}.zip'
+story_files = ['story-continuity/' + rel for rel in (
+    'SKILL.md', 'agents/openai.yaml', 'references/setup-payoff.md',
+    'references/braided-time.md', 'references/shot-evidence.md')]
+
+def add(z, name, data, method=ZIP_DEFLATED):
+    item = ZipInfo(name, (2026,1,1,0,0,0))
+    item.create_system = 3
+    item.external_attr = 0o100644 << 16
+    z.writestr(item, data, compress_type=method, compresslevel=9)
+
+# Generate both the downloadable ZIP and the installable files from the same allowlist.
+story = out / 'story-continuity.zip'
+with ZipFile(story, 'w') as z:
+    for name in story_files:
+        src = root / 'skills' / name
+        if src.is_symlink() or not src.resolve().is_relative_to(root):
+            raise SystemExit('Invalid path: ' + name)
+        add(z, name, src.read_bytes(), ZIP_STORED)
+
 with ZipFile(archive, 'w') as z:
     for name in files:
         src = root / name
@@ -33,13 +52,13 @@ with ZipFile(archive, 'w') as z:
             if len(data)>limit or not data.startswith(magic):
                 raise SystemExit('Invalid image: '+name)
             (out / src.name).write_bytes(data)
-        item = ZipInfo(name, (2026,1,1,0,0,0))
-        item.create_system=3
-        item.external_attr=0o100644 << 16
-        z.writestr(item,data,compress_type=ZIP_DEFLATED,compresslevel=9)
+        add(z, name, data)
+    with ZipFile(story) as nested:
+        for name in story_files:
+            add(z, 'skills/' + name, nested.read(name))
 with ZipFile(archive) as z:
     if z.testzip() or any(z.read(name)!=(out/Path(name).name).read_bytes() for name in files if name.startswith('assets/')):
         raise SystemExit('Package verification failed')
-checksums = ''.join(f'{sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in (archive,out/'icon.png',out/'preview.jpg'))
+checksums = ''.join(f'{sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in (archive,story,out/'icon.png',out/'preview.jpg'))
 (out/'SHA256SUMS.txt').write_text(checksums)
 print(checksums)

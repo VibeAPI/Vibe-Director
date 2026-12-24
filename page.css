@@ -556,23 +556,45 @@
 }
 
 .vd .vd-setup {
-  padding: 16px 20px;
+  padding: 0 20px;
   background: #212127;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+.vd .vd-setup > button {
+  grid-area: 1 / 2;
+  align-self: center;
+}
+.vd .vd-setup-row {
+  grid-column: 1;
+  padding: 13px 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
 }
-.vd .vd-setup[hidden] {
-  display: none;
+.vd .vd-setup-row + .vd-setup-row {
+  border-top: 1px solid var(--line);
 }
-.vd .vd-setup b {
+.vd .vd-setup-row b {
   color: var(--gold);
+  min-width: 9em;
 }
-.vd .vd-setup div {
+.vd .vd-setup-row div {
   color: var(--dim);
   font-size: 13px;
-  flex: 1;
-  min-width: 210px;
+  flex: 1 1 225px;
+  overflow-wrap: anywhere;
+}
+.vd .vd-skill-status {
+  display: block;
+  color: #ececf2;
+  margin-top: 3px;
+}
+@container (max-width: 620px) {
+  .vd .vd-setup-row div { flex-basis: 100%; }
+  .vd .vd-setup-row:last-of-type { grid-column: 1 / -1; }
+  .vd .vd-setup > button { align-self: start; margin-top: 10px; }
 }

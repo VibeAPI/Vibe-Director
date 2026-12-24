@@ -167,3 +167,48 @@ test('build a source project, serve only its review assets and reject stale note
   await assert.rejects(feedback({ ...input, signature: 'changed' }, root));
   assert.deepEqual((await feedback({ ...input, version: 'other' }, root)).notes, []);
 });
+
+import { storySkill } from '../story.mjs';
+import { mkdirSync, symlinkSync } from 'node:fs';
+
+test('story skill is opt-in, independent of video setup, and keeps unrelated files', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'story-skill-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const run = (action) => storySkill(action, home);
+  const dir = join(home, 'skills/story-continuity');
+  assert.deepEqual(await run('status'), { state: 'absent' });
+  await assert.rejects(run('other'));
+  assert.equal(existsSync(dir), false);
+  assert.equal((await run('install')).state, 'installed');
+  assert.equal((await run('install')).state, 'installed');
+  for (const file of ['SKILL.md', 'agents/openai.yaml', 'references/setup-payoff.md',
+    'references/braided-time.md', 'references/shot-evidence.md']) {
+    assert.deepEqual(readFileSync(join(dir, file)), readFileSync(new URL('../skills/story-continuity/' + file, import.meta.url)));
+  }
+  assert.equal(existsSync(join(home, 'vibe-director')), false);
+  await run('remove');
+  assert.equal(existsSync(dir), false);
+  await run('install');
+  writeFileSync(join(dir, 'references/mine.md'), 'user file');
+  assert.equal((await run('remove')).state, 'external');
+  assert.equal(readFileSync(join(dir, 'references/mine.md'), 'utf8'), 'user file');
+});
+
+test('never overwrite or remove existing, edited or linked story skills', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'story-custom-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const dir = join(home, 'skills/story-continuity');
+  const run = (action) => storySkill(action, home);
+  for (const state of ['external', 'linked', 'changed']) {
+    if (state === 'changed') await run('install');
+    else if (state === 'linked') symlinkSync(home, dir, 'dir');
+    else mkdirSync(dir, { recursive: true });
+    const path = join(dir, 'SKILL.md');
+    writeFileSync(path, 'author copy');
+    assert.equal((await run('status')).state, state === 'changed' ? 'changed' : 'external');
+    await assert.rejects(run('install'));
+    await assert.rejects(run('remove'));
+    assert.equal(readFileSync(path, 'utf8'), 'author copy');
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

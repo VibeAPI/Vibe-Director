@@ -166,30 +166,64 @@ export function mount(root, api) {
       configure.disabled = remove.disabled = true;
       try {
         const result = await api.backend.invoke('workflowSetup', { action });
-        state.textContent = result.ready ? 'AI 工作流已配置' : '启用视频制作与审片';
+        state.textContent = result.ready ? '视频工具已配置' : '视频制作与审片';
         help.textContent = result.ready
-          ? '新开 Codex 会话即可使用。移除配置会撤销 Vibe 管理的 Skill 和 MCP，保留审片意见。'
+          ? '新开 Codex 会话即可使用。移除视频配置不影响编导 Skill 或审片意见。'
           : '确认后在当前用户目录安装视频制作 Skill，注册 vibe_director 的 6 项本地工具。需要 Node.js 22+ 与 Codex CLI。';
+        configure.textContent = result.managed ? '更新视频工具' : '安装并启用';
         configure.hidden = result.ready;
         remove.hidden = !result.managed;
         if (action === 'status' && !result.ready) guide.hidden = false;
       } catch (e) {
-        state.textContent = '配置未完成';
+        state.textContent = '视频配置未完成';
         help.textContent = e.message;
         remove.hidden = true;
       } finally {
         configure.disabled = remove.disabled = false;
       }
     }
-    guide.append(
-      state,
-      help,
-      configure,
-      remove,
-      button('收起', () => {
-        guide.hidden = true;
-      }),
-    );
+    const videoRow = node('section', 'vd-setup-row');
+    videoRow.append(state, help, configure, remove);
+    const storyRow = node('section', 'vd-setup-row');
+    const storyInfo = node('div');
+    const storyStatus = node('span', 'vd-skill-status', '正在检查…');
+    storyStatus.setAttribute('role', 'status');
+    storyInfo.append('编排分镜、伏笔与双时间线。可独立安装，不启用视频工具。', storyStatus);
+    const getZip = button('下载 ZIP ↓', () => changeStory('download'));
+    const addStory = button('安装编导', () => changeStory('install'), 'vd-primary');
+    const dropStory = button('移除编导', () => changeStory('remove'));
+    addStory.hidden = dropStory.hidden = true;
+    async function changeStory(action) {
+      getZip.disabled = addStory.disabled = dropStory.disabled = true;
+      try {
+        const result = await api.backend.invoke('storySkill', { action });
+        if (action === 'download') {
+          const bytes = Uint8Array.from(atob(result.zip), (ch) => ch.charCodeAt(0));
+          download('story-continuity.zip', bytes, 'application/zip');
+          return;
+        }
+        const messages = {
+          absent: '未安装 · 可只下载 ZIP',
+          external: '已有本地目录 · 不覆盖、不接管',
+          installed: '已安装 · 新会话可用 $story-continuity',
+          changed: '本地文件有变动 · 已保留',
+        };
+        storyStatus.textContent = messages[result.state];
+        addStory.hidden = result.state !== 'absent';
+        dropStory.hidden = result.state !== 'installed';
+      } catch (e) {
+        storyStatus.textContent = e.message;
+      } finally {
+        getZip.disabled = addStory.disabled = dropStory.disabled = false;
+      }
+    }
+    storyRow.append(node('b', '', '剧本编导 Skill'), storyInfo, getZip, addStory, dropStory);
+    const closeGuide = button('收起', () => {
+      guide.hidden = true;
+      setupBtn.focus();
+    });
+    guide.append(videoRow, storyRow, closeGuide);
+    changeStory('status');
     header.insertBefore(setupBtn, intensity);
     host.append(guide);
     configureAI('status');

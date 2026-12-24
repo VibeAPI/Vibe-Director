@@ -78,7 +78,7 @@ export async function setup(action = 'status', home = base(), exec = runner) {
   check(!mcp || ours, '已有其他同名 MCP，请先核对 vibe_director');
   if (action === 'status')
     return {
-      ready: !!ours && !rows.some((r) => r.changed) && previous.version === '0.7.0',
+      ready: !!ours && !rows.some((r) => r.changed) && previous.version === '0.8.0',
       managed: !!previous.version,
     };
   if (action === 'remove') {
@@ -115,7 +115,7 @@ export async function setup(action = 'status', home = base(), exec = runner) {
     await atomic(
       state,
       JSON.stringify({
-        version: '0.7.0',
+        version: '0.8.0',
         registered: added || !!previous.registered,
         files: Object.fromEntries(rows.map((r) => [r.p, { hash: hash(r.after), original: r.original }])),
       }),

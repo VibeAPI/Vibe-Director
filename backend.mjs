@@ -1,3 +1,4 @@
+import { storySkill } from './story.mjs';
 import { setup } from './setup.mjs';
 import { feedback } from './workflow.mjs';
 // Host side: never receives video bytes or the user's source file.
@@ -166,6 +167,16 @@ async function local(open) {
   }
 }
 export function activate(ctx) {
+  let changingStory = false;
+  ctx.handle('storySkill', async ({ action }) => {
+    if (changingStory) throw Error('正在处理编导 Skill，请稍后再试');
+    changingStory = true;
+    try {
+      return await storySkill(action);
+    } finally {
+      changingStory = false;
+    }
+  });
   let configuring = false;
   ctx.handle('workflowSetup', async ({ action }) => {
     if (configuring) throw Error('正在配置，请稍后再试');

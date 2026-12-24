@@ -1,0 +1,4 @@
+interface:
+  display_name: "剧本编导｜因果、伏笔与多线叙事"
+  short_description: "创作与审校剧本和分镜，编排双时间线、插叙与蒙太奇，追踪人物选择和伏笔回收"
+  default_prompt: "用 $story-continuity 把这个故事编成过去与未来交织的双线剧本，让结尾的行动揭开伏笔，并检查两条线的因果与观众知情顺序。"

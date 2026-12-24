@@ -19,10 +19,17 @@ jobs:
           node --check page.mjs
           node --test tools/review.test.mjs
           python3 tools/package.py
+          node --input-type=module <<'JS'
+          import { storySkill } from './story.mjs';
+          import { readFileSync } from 'node:fs';
+          import assert from 'node:assert/strict';
+          const { zip } = await storySkill('download');
+          assert.deepEqual(Buffer.from(zip, 'base64'), readFileSync('dist/story-continuity.zip'));
+          JS
       - name: Publish plugin ZIP, artwork and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Vibe审片导演台 $GITHUB_REF_NAME" --notes-file RELEASE.md \
-            dist/vibe-director-*.zip dist/icon.png dist/preview.jpg dist/SHA256SUMS.txt
+            dist/vibe-director-*.zip dist/story-continuity.zip dist/icon.png dist/preview.jpg dist/SHA256SUMS.txt

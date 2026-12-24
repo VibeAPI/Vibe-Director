@@ -8,7 +8,11 @@
 
 [下载正式版](https://github.com/VibeAPI/Vibe-Director/releases/latest) · [审片示例](#审片示例) · [开始使用](#开始审片) · [可选分镜工具](companion/README.md)
 
-## 0.7 · 一次配置 AI 工作流
+## 0.8 · AI 工作流，按需选择
+
+**剧本编导（可选）**：插件中心导入并启用发行版后，打开「AI 工作流 → 剧本编导 Skill」。选「下载 ZIP ↓」只保存 `story-continuity.zip`，解压后得到完整技能目录；选「安装编导」则直接离线安装到当前用户的 `skills/story-continuity`，新会话可用 `$story-continuity` 编排剧本、分镜、伏笔和双时间线。无需先配置 MCP。若同名目录已存在，不覆盖也不接管；插件仅允许移除自己安装且未被修改的编导文件。卸载插件前如有需要请单独点「移除编导」。
+
+**视频制作与审片（可选）**
 
 导入发行版 ZIP 并启用，在「AI 工作流」点「安装并启用」。本机需要 Node.js 22+ 和 Codex CLI，校验成片还需要 ffprobe。配置仅写当前用户的 `vibe-video-delivery` Skill、Vibe 运行文件并用 `codex mcp add` 注册 `vibe_director`。导入 ZIP 本身不会修改全局约定。新开会话后即可请求“给我审片”或“查看成片第 12 镜”。要卸载，请先在同一面板移除配置，再卸载插件。自定义的同名文件不会被强制覆盖。
 
@@ -96,7 +100,7 @@ Python 用 `# @vibe-shot 0-180 船帆入画`。也可以用 `{"shots":[{"start":
 
 ## 构建与发布
 
-运行 `node --test tools/review.test.mjs`（Node 24）和 `python3 tools/package.py`（Python 3.9+）。`dist/` 下生成插件 ZIP、图标、截图及 SHA-256。更新时递增 [manifest.json](manifest.json) 版本号，并推送对应 `vX.Y.Z` 标签。市场投稿见 [官方扩展索引指南](https://github.com/BytePioneer-AI/codexhost-extensions-registry#投稿上架)。
+运行 `node --test tools/review.test.mjs`（Node 24）和 `python3 tools/package.py`（Python 3.9+）。`dist/` 下生成插件 ZIP、独立的 `story-continuity.zip`、图标、截图及 SHA-256。更新时递增 [manifest.json](manifest.json) 版本号，并推送对应 `vX.Y.Z` 标签。市场投稿见 [官方扩展索引指南](https://github.com/BytePioneer-AI/codexhost-extensions-registry#投稿上架)。
 
 ## English
 

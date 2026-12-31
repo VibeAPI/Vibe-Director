@@ -1,12 +1,11 @@
-**Vibe Director 0.8.0 · 可选剧本编导 Skill**
+**Vibe 审片导演台 v0.8.1**
 
-下载 `vibe-director-v0.8.0.zip` 导入 CodexHost 插件中心。只需要编导 Skill 可单独下载 `story-continuity.zip`，该文件不是插件安装包。在「AI 工作流」选择需要的工具。视频配置需要 Node.js 22+、Codex CLI；MP4 校验使用 ffprobe。
+在下方 Assets 下载 `vibe-director-v0.8.1.zip`，进入 CodexHost 插件中心，选择「导入插件」并启用。
 
-- 新增「剧本编导 Skill」：可只下载 ZIP，或离线安装后在新会话中调用 `$story-continuity`。支持因果审稿、伏笔、蒙太奇与多线叙事。
-- 与视频工具独立，不自动安装，不覆盖或移除用户已有的编导目录。
-- 发行包内置视频交付 Skill 与六项 MCP 工具，支持创建分镜包、校验、定位、读取意见和打开分镜或成片。
-- 先打开 `.vibe.json`，再绑定同版视频；支持单帧、本镜头、本章和自选段。
-- 插件与 MCP 审片页按项目和版本共享本地意见。回传会话仍需预览确认。静态页面和纯视频意见仍独立保存。
-- 移除插件前可从「AI 工作流」移除配置，保留审片记录。
+- 修复扩展市场无法从多个 ZIP 中识别安装包的问题。Release 仅发布一个插件 ZIP。
+- 剧本编导 Skill 仍随插件提供。在「AI 工作流 → 剧本编导 Skill」中可下载独立 ZIP 或离线安装。
+- 用《季汉·三造大汉》第一期展示分镜预览和同版成片批注。安装包仅包含界面截图，未附带视频和分镜包。
 
-许可：MITNC-1.0，见 LICENSE。
+![第 2 镜「白衣渡江」的分镜预览](https://github.com/VibeAPI/Vibe-Director/releases/download/v0.8.1/preview.jpg)
+
+![第 67 镜「火起」的成片批注](https://github.com/VibeAPI/Vibe-Director/releases/download/v0.8.1/review.jpg)

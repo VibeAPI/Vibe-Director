@@ -32,4 +32,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Vibe审片导演台 $GITHUB_REF_NAME" --notes-file RELEASE.md \
-            dist/vibe-director-*.zip dist/story-continuity.zip dist/icon.png dist/preview.jpg dist/SHA256SUMS.txt
+            "dist/vibe-director-${GITHUB_REF_NAME}.zip" dist/icon.png dist/preview.jpg dist/review.jpg dist/SHA256SUMS.txt

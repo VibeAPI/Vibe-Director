@@ -16,7 +16,7 @@ for field in ('name', 'description', 'details'):
     if not all(m[field][language].strip() for language in ('en','zh-CN')):
         raise SystemExit('Missing translation: ' + field)
 files = ['manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs',m['page']['entry'],m['page']['style'],m['icon'],*m['screenshots']]
-if set(files) != {'manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs','page.mjs','page.css','assets/icon.png','assets/preview.jpg'}:
+if set(files) != {'manifest.json','LICENSE','source.mjs','review.mjs','backend.mjs','page.mjs','page.css','assets/icon.png','assets/preview.jpg','assets/review.jpg'}:
     raise SystemExit('Review the release file allowlist')
 files += ['story.mjs', 'setup.mjs', 'director.mjs', 'workflow.mjs', 'skills/vibe-video-delivery/SKILL.md', 'skills/vibe-video-delivery/agents/openai.yaml']
 out = root / 'dist'
@@ -59,6 +59,6 @@ with ZipFile(archive, 'w') as z:
 with ZipFile(archive) as z:
     if z.testzip() or any(z.read(name)!=(out/Path(name).name).read_bytes() for name in files if name.startswith('assets/')):
         raise SystemExit('Package verification failed')
-checksums = ''.join(f'{sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in (archive,story,out/'icon.png',out/'preview.jpg'))
+checksums = ''.join(f'{sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in (archive, out/'icon.png', out/'preview.jpg', out/'review.jpg'))
 (out/'SHA256SUMS.txt').write_text(checksums)
 print(checksums)

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "id": "vibe-director",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "author": "VibeAPI",
   "repository": "https://github.com/VibeAPI/Vibe-Director",
   "name": {
@@ -22,7 +22,8 @@
   ],
   "icon": "assets/icon.png",
   "screenshots": [
-    "assets/preview.jpg"
+    "assets/preview.jpg",
+    "assets/review.jpg"
   ],
   "page": {
     "apiVersion": 1,

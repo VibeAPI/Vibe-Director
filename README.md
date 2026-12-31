@@ -8,7 +8,19 @@
 
 [下载正式版](https://github.com/VibeAPI/Vibe-Director/releases/latest) · [审片示例](#审片示例) · [开始使用](#开始审片) · [可选分镜工具](companion/README.md)
 
-## 0.8 · AI 工作流，按需选择
+## 《季汉·三造大汉》逐镜审片
+
+打开第一期 V7 分镜包，在右侧 91 个镜头中选中第 2 镜「白衣渡江」。对着预览图核对台词、动作和音效，点击「查看制作源码」可定位到分镜源文件。
+
+![第 2 镜白衣渡江，右侧对照分镜剧本与时间码](assets/preview.jpg)
+
+绑定同版成片，跳到第 67 镜「火起」。把批注范围设为「本镜头」，写下「火光亮起后多留 8 帧，让观众看清粮船的吃水线，再切到下一镜。」保存后，点击意见上的时间码就能回到这一段。
+
+![第 67 镜火起，时间线标记与审片意见](assets/review.jpg)
+
+以上为本地审片界面实拍，批注为演示内容。插件包仅含截图，视频与分镜包未随附。
+
+## 0.8.1 · AI 工作流，按需选择
 
 **剧本编导（可选）**：插件中心导入并启用发行版后，打开「AI 工作流 → 剧本编导 Skill」。选「下载 ZIP ↓」只保存 `story-continuity.zip`，解压后得到完整技能目录；选「安装编导」则直接离线安装到当前用户的 `skills/story-continuity`，新会话可用 `$story-continuity` 编排剧本、分镜、伏笔和双时间线。无需先配置 MCP。若同名目录已存在，不覆盖也不接管；插件仅允许移除自己安装且未被修改的编导文件。卸载插件前如有需要请单独点「移除编导」。
 
@@ -100,7 +112,7 @@ Python 用 `# @vibe-shot 0-180 船帆入画`。也可以用 `{"shots":[{"start":
 
 ## 构建与发布
 
-运行 `node --test tools/review.test.mjs`（Node 24）和 `python3 tools/package.py`（Python 3.9+）。`dist/` 下生成插件 ZIP、独立的 `story-continuity.zip`、图标、截图及 SHA-256。更新时递增 [manifest.json](manifest.json) 版本号，并推送对应 `vX.Y.Z` 标签。市场投稿见 [官方扩展索引指南](https://github.com/BytePioneer-AI/codexhost-extensions-registry#投稿上架)。
+运行 `node --test tools/review.test.mjs`（Node 24）和 `python3 tools/package.py`（Python 3.9+）。`dist/` 下生成插件 ZIP、独立的 `story-continuity.zip`、图标、截图及 SHA-256。更新时递增 [manifest.json](manifest.json) 版本号，并推送对应 `vX.Y.Z` 标签。正式 Release 只上传当前版本的插件 ZIP、图标、两张截图和 SHA256SUMS.txt。独立编导 ZIP 仅用于校验插件内下载。市场投稿见 [官方扩展索引指南](https://github.com/BytePioneer-AI/codexhost-extensions-registry#投稿上架)。
 
 ## English
 
